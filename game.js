@@ -127,6 +127,74 @@ let credits = 0;
 let tradeOpen = false;
 artifactCountEl.textContent = `Artifacts: 0 / ${artifacts.length}`;
 
+// First locked gate at the top-center of the chamber
+const gate = {
+  x: 360,
+  y: 0,
+  width: 80,
+  height: 40,
+  requiredKeyId: "bronze",
+  requiredKeyName: "Bronze Access Key",
+  unlocked: false,
+  openProgress: 0, // 0 = closed, 1 = fully open
+};
+
+const particles = [];
+
+function playGateUnlockSound() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+
+  const audioCtx = new AudioCtx();
+  const now = audioCtx.currentTime;
+
+  // Low stone rumble
+  const rumbleOsc = audioCtx.createOscillator();
+  const rumbleGain = audioCtx.createGain();
+  rumbleOsc.type = "triangle";
+  rumbleOsc.frequency.setValueAtTime(110, now);
+  rumbleOsc.frequency.exponentialRampToValueAtTime(55, now + 0.45);
+  rumbleGain.gain.setValueAtTime(0.22, now);
+  rumbleGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+  rumbleOsc.connect(rumbleGain);
+  rumbleGain.connect(audioCtx.destination);
+  rumbleOsc.start(now);
+  rumbleOsc.stop(now + 0.5);
+
+  // Triumphant unlock chime
+  const notes = [523.25, 659.25, 783.99, 1046.5];
+  notes.forEach((freq, idx) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const start = now + 0.12 + idx * 0.08;
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.14, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(start);
+    osc.stop(start + 0.36);
+  });
+}
+
+function spawnGateParticles() {
+  for (let i = 0; i < 28; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 40 + Math.random() * 110;
+    particles.push({
+      x: gate.x + gate.width / 2,
+      y: gate.y + gate.height / 2 + 8,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 0.7 + Math.random() * 0.4,
+      maxLife: 1.1,
+      color: i % 2 === 0 ? "#f3c669" : "#6ec6ff",
+      size: 2 + Math.random() * 3,
+    });
+  }
+}
+
 function setKeyState(code, isPressed) {
   switch (code) {
     case "KeyW":
@@ -198,6 +266,14 @@ function collidesWithRoom(rect) {
   }
 
   return obstacles.some((obs) => rectsOverlap(rect, obs));
+}
+
+function isNearGate() {
+  const px = player.x + player.width / 2;
+  const py = player.y + player.height / 2;
+  const gx = gate.x + gate.width / 2;
+  const gy = gate.y + gate.height;
+  return Math.hypot(px - gx, py - gy) <= 64;
 }
 
 function isNearTradingTable() {
@@ -318,12 +394,39 @@ function tryInteract() {
     }
   }
 
+  if (isNearGate() && !gate.unlocked) {
+    const hasKey = accessKeys.some((k) => k.id === gate.requiredKeyId && k.owned);
+    if (hasKey) {
+      gate.unlocked = true;
+      spawnGateParticles();
+      playGateUnlockSound();
+      statusTextEl.textContent = "Gate unlocked! The northern passage is now open.";
+    } else {
+      statusTextEl.textContent = `Gate is locked! Trade artifacts for the ${gate.requiredKeyName}.`;
+    }
+    return;
+  }
+
   if (isNearTradingTable()) {
     toggleTradePanel(true);
   }
 }
 
 function update(dt) {
+  if (gate.unlocked && gate.openProgress < 1) {
+    gate.openProgress = Math.min(1, gate.openProgress + dt * 1.8);
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+    }
+  }
+
   if (tradeOpen) {
     player.isMoving = false;
     return;
@@ -409,6 +512,61 @@ function drawRoom() {
   ctx.strokeStyle = "rgba(243, 198, 105, 0.25)";
   ctx.lineWidth = 2;
   ctx.strokeRect(314, 220, 172, 104);
+
+  drawGate();
+}
+
+function drawGate() {
+  // Archway background
+  ctx.fillStyle = gate.unlocked ? "#14262e" : "#1a1c23";
+  ctx.fillRect(gate.x, gate.y, gate.width, gate.height);
+
+  if (gate.unlocked) {
+    // Glowing open passage
+    ctx.fillStyle = `rgba(110, 198, 255, ${0.22 * gate.openProgress})`;
+    ctx.fillRect(gate.x + 6, gate.y + 4, gate.width - 12, gate.height - 6);
+  }
+
+  // Sliding iron/gold bars
+  const slideOffset = gate.openProgress * (gate.width / 2 - 4);
+  ctx.fillStyle = "#8a6d3b";
+  // Left door
+  ctx.fillRect(gate.x, gate.y + 2, gate.width / 2 - slideOffset, gate.height - 4);
+  // Right door
+  ctx.fillRect(
+    gate.x + gate.width / 2 + slideOffset,
+    gate.y + 2,
+    gate.width / 2 - slideOffset,
+    gate.height - 4
+  );
+
+  // Archway frame
+  ctx.strokeStyle = gate.unlocked ? "#6ec6ff" : "#f3c669";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(gate.x, gate.y + 1, gate.width, gate.height - 2);
+
+  // Prompt when player is near locked gate
+  if (!gate.unlocked && isNearGate() && !tradeOpen) {
+    const hasKey = accessKeys.some((k) => k.id === gate.requiredKeyId && k.owned);
+    const label = hasKey ? "Press E to Unlock Gate" : "Locked (Needs Bronze Key)";
+    ctx.fillStyle = "rgba(17, 19, 26, 0.9)";
+    ctx.fillRect(gate.x - 45, gate.height + 6, 170, 20);
+    ctx.fillStyle = hasKey ? "#6ec6ff" : "#f3c669";
+    ctx.font = "11px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(label, gate.x + gate.width / 2, gate.height + 20);
+  }
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 function drawObstacles() {
@@ -591,6 +749,7 @@ function gameLoop(now) {
   drawObstacles();
   drawArtifacts(now / 1000);
   drawPlayer();
+  drawParticles();
 
   updateHUD();
 requestAnimationFrame(gameLoop);
