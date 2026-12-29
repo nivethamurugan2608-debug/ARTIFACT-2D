@@ -1,6 +1,7 @@
 const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 
+const timerDisplayEl = document.getElementById("timer-display");
 const artifactCountEl = document.getElementById("artifact-count");
 const creditCountEl = document.getElementById("credit-count");
 const keyCountEl = document.getElementById("key-count");
@@ -137,6 +138,8 @@ let collectedCount = 0;
 let credits = 0;
 let tradeOpen = false;
 let levelComplete = false;
+let levelFailed = false;
+let timeRemaining = 90;
 artifactCountEl.textContent = `Artifacts: 0 / ${artifacts.length}`;
 
 // Patrolling hazards (used in Level 2 to increase collection difficulty)
@@ -286,6 +289,8 @@ function loadLevel(levelNum) {
   credits = 0;
   tradeOpen = false;
   levelComplete = false;
+  levelFailed = false;
+  timeRemaining = levelNum === 1 ? 90 : 120;
   gate.unlocked = false;
   gate.openProgress = 0;
   particles.length = 0;
@@ -442,6 +447,9 @@ function updateHUD() {
   const heldCount = artifacts.filter((a) => a.collected && !a.traded).length;
   const ownedKeys = accessKeys.filter((k) => k.owned);
 
+  const secs = Math.ceil(timeRemaining);
+  timerDisplayEl.textContent = `Time: ${secs}s`;
+  timerDisplayEl.classList.toggle("urgent", secs <= 15);
   artifactCountEl.textContent = `Artifacts: ${heldCount} (${collectedCount}/${artifacts.length})`;
   creditCountEl.textContent = `Credits: ${credits}`;
   keyCountEl.textContent = `Keys: ${ownedKeys.length}`;
@@ -578,6 +586,23 @@ function tryInteract() {
 }
 
 function update(dt) {
+  if (!levelComplete && !levelFailed) {
+    timeRemaining = Math.max(0, timeRemaining - dt);
+    updateHUD();
+
+    if (timeRemaining <= 0) {
+      levelFailed = true;
+      tradeOpen = false;
+      tradePanelEl.classList.add("hidden");
+      victoryTitleEl.textContent = "Time's Up!";
+      victoryDescEl.textContent = "You ran out of time to complete your trades and unlock the gate.";
+      victoryStatsEl.textContent = `Artifacts Collected: ${collectedCount}/${artifacts.length} | Credits: ${credits}`;
+      nextLevelBtn.style.display = "none";
+      victoryPanelEl.classList.remove("hidden");
+      return;
+    }
+  }
+
   if (gate.unlocked && gate.openProgress < 1) {
     gate.openProgress = Math.min(1, gate.openProgress + dt * 1.8);
   }
@@ -644,7 +669,7 @@ function update(dt) {
     }
   }
 
-  if (tradeOpen || levelComplete) {
+  if (tradeOpen || levelComplete || levelFailed) {
     player.isMoving = false;
     return;
   }

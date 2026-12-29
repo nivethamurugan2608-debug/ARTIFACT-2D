@@ -54,6 +54,15 @@ body {
   color: rgba(255, 255, 255, 0.25);
 }
 
+.hud-timer {
+  color: #6ec6ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-timer.urgent {
+  color: #f87171;
+}
+
 .canvas-wrap {
   position: relative;
 }
