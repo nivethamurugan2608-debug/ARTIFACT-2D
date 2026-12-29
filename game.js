@@ -440,6 +440,8 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
+  if (isPaused || levelComplete || levelFailed) return;
+
   if (e.code === "KeyT") {
     toggleTradePanel();
     return;
@@ -1985,5 +1987,5 @@ function gameLoop(now) {
   requestAnimationFrame(gameLoop);
 }
 
-updateHUD();
+loadLevel(1);
 requestAnimationFrame(gameLoop);
