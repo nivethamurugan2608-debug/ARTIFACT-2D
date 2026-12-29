@@ -7,6 +7,8 @@ const keyCountEl = document.getElementById("key-count");
 const statusTextEl = document.getElementById("status-text");
 
 const tradePanelEl = document.getElementById("trade-panel");
+const tradeStationTitleEl = document.getElementById("trade-station-title");
+const tradeConfirmationEl = document.getElementById("trade-confirmation");
 const closeTradeBtn = document.getElementById("close-trade-btn");
 const panelCreditsEl = document.getElementById("panel-credits");
 const panelKeysEl = document.getElementById("panel-keys");
@@ -305,7 +307,9 @@ function loadLevel(levelNum) {
       { x: 592, y: 120, width: 48, height: 48, type: "pillar" },
       { x: 160, y: 392, width: 48, height: 48, type: "pillar" },
       { x: 592, y: 392, width: 48, height: 48, type: "pillar" },
-      { x: 340, y: 240, width: 120, height: 64, type: "table" },
+      { x: 340, y: 240, width: 120, height: 64, type: "table", stationName: "Central Trading Post" },
+      { x: 64, y: 240, width: 64, height: 56, type: "table", stationName: "Western Merchant Stall" },
+      { x: 672, y: 240, width: 64, height: 56, type: "table", stationName: "Eastern Artifact Booth" },
       { x: 680, y: 80, width: 44, height: 44, type: "crate" },
       { x: 76, y: 440, width: 44, height: 44, type: "crate" }
     );
@@ -329,7 +333,9 @@ function loadLevel(levelNum) {
       { x: 540, y: 100, width: 40, height: 140, type: "pillar" },
       { x: 220, y: 340, width: 40, height: 120, type: "pillar" },
       { x: 540, y: 340, width: 40, height: 120, type: "pillar" },
-      { x: 340, y: 240, width: 120, height: 64, type: "table" },
+      { x: 340, y: 240, width: 120, height: 64, type: "table", stationName: "Central Trading Post" },
+      { x: 64, y: 240, width: 64, height: 56, type: "table", stationName: "Western Merchant Stall" },
+      { x: 672, y: 240, width: 64, height: 56, type: "table", stationName: "Eastern Artifact Booth" },
       { x: 80, y: 180, width: 44, height: 44, type: "crate" },
       { x: 676, y: 180, width: 44, height: 44, type: "crate" }
     );
@@ -380,12 +386,18 @@ function isNearGate() {
   return Math.hypot(px - gx, py - gy) <= 64;
 }
 
-function isNearTradingTable() {
+function getNearbyTradingStation() {
   const px = player.x + player.width / 2;
   const py = player.y + player.height / 2;
-  const tableCenterX = 340 + 60;
-  const tableCenterY = 240 + 32;
-  return Math.hypot(px - tableCenterX, py - tableCenterY) <= 85;
+  for (const obs of obstacles) {
+    if (obs.type !== "table") continue;
+    const cx = obs.x + obs.width / 2;
+    const cy = obs.y + obs.height / 2;
+    if (Math.hypot(px - cx, py - cy) <= 85) {
+      return obs;
+    }
+  }
+  return null;
 }
 
 function updateHUD() {
@@ -422,7 +434,10 @@ function renderTradePanel() {
         if (!art.collected || art.traded) return;
         art.traded = true;
         credits += art.value;
-        statusTextEl.textContent = `Traded ${art.name} for ${art.value} credits.`;
+        const msg = `Trade Confirmed: Exchanged ${art.name} for +${art.value} credits!`;
+        statusTextEl.textContent = msg;
+        tradeConfirmationEl.textContent = `✓ ${msg}`;
+        tradeConfirmationEl.classList.remove("hidden");
         updateHUD();
         renderTradePanel();
       });
@@ -458,7 +473,10 @@ function renderTradePanel() {
         if (credits >= keyItem.cost && !keyItem.owned) {
           credits -= keyItem.cost;
           keyItem.owned = true;
-          statusTextEl.textContent = `Exchanged ${keyItem.cost} credits for ${keyItem.name}!`;
+          const msg = `Exchange Confirmed: Acquired ${keyItem.name}!`;
+          statusTextEl.textContent = msg;
+          tradeConfirmationEl.textContent = `✓ ${msg}`;
+          tradeConfirmationEl.classList.remove("hidden");
           updateHUD();
           renderTradePanel();
         }
@@ -471,9 +489,14 @@ function renderTradePanel() {
   }
 }
 
-function toggleTradePanel(forceState) {
+function toggleTradePanel(forceState, station) {
   tradeOpen = typeof forceState === "boolean" ? forceState : !tradeOpen;
   if (tradeOpen) {
+    const activeStation = station || getNearbyTradingStation();
+    tradeStationTitleEl.textContent = activeStation
+      ? `Trading Post — ${activeStation.stationName}`
+      : "Trading Post";
+    tradeConfirmationEl.classList.add("hidden");
     renderTradePanel();
     tradePanelEl.classList.remove("hidden");
   } else {
@@ -510,8 +533,9 @@ function tryInteract() {
     return;
   }
 
-  if (isNearTradingTable()) {
-    toggleTradePanel(true);
+  const nearbyStation = getNearbyTradingStation();
+  if (nearbyStation) {
+    toggleTradePanel(true, nearbyStation);
   }
 }
 
@@ -764,13 +788,14 @@ function drawObstacles() {
     }
   }
 
-  if (isNearTradingTable() && !tradeOpen) {
+  const nearbyStation = getNearbyTradingStation();
+  if (nearbyStation && !tradeOpen) {
     ctx.fillStyle = "rgba(17, 19, 26, 0.88)";
-    ctx.fillRect(340, 214, 120, 20);
+    ctx.fillRect(nearbyStation.x + nearbyStation.width / 2 - 60, nearbyStation.y - 26, 120, 20);
     ctx.fillStyle = "#f8e3b0";
     ctx.font = "11px Segoe UI, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("Press E to Trade", 400, 228);
+    ctx.fillText("Press E to Trade", nearbyStation.x + nearbyStation.width / 2, nearbyStation.y - 12);
   }
 }
 
