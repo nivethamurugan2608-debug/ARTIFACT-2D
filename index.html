@@ -12,14 +12,44 @@
       <h1>Artifact Trade</h1>
       <div class="hud">
         <span id="artifact-count">Artifacts: 0 / 5</span>
+        <span class="hud-sep">|</span>
+        <span id="credit-count">Credits: 0</span>
+        <span class="hud-sep">|</span>
+        <span id="key-count">Keys: 0</span>
       </div>
     </header>
 
-    <canvas id="game-canvas" width="800" height="560" aria-label="Artifact Trade 2D Adventure Game"></canvas>
+    <div class="canvas-wrap">
+      <canvas id="game-canvas" width="800" height="560" aria-label="Artifact Trade 2D Adventure Game"></canvas>
+
+      <section id="trade-panel" class="trade-panel hidden" aria-label="Artifact Trading Post">
+        <div class="trade-header">
+          <h2>Trading Post</h2>
+          <button id="close-trade-btn" type="button" aria-label="Close Trading Post">✕</button>
+        </div>
+
+        <div class="trade-summary">
+          <span>Available Credits: <strong id="panel-credits">0</strong></span>
+          <span>Access Keys Owned: <strong id="panel-keys">None</strong></span>
+        </div>
+
+        <div class="trade-columns">
+          <div class="trade-col">
+            <h3>Your Artifacts</h3>
+            <ul id="inventory-list" class="trade-list"></ul>
+          </div>
+
+          <div class="trade-col">
+            <h3>Exchange for Access Keys</h3>
+            <ul id="key-shop-list" class="trade-list"></ul>
+          </div>
+        </div>
+      </section>
+    </div>
 
     <footer class="controls-bar">
-      <span><strong>Move:</strong> W A S D or Arrow Keys</span>
-      <span><strong>Interact:</strong> E / Space</span>
+      <span><strong>Move:</strong> W A S D / Arrows</span>
+      <span><strong>Interact / Trade:</strong> E / Space (or T)</span>
       <span id="status-text">Explore the chamber and collect ancient artifacts.</span>
     </footer>
   </main>

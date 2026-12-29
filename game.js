@@ -2,7 +2,16 @@ const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 
 const artifactCountEl = document.getElementById("artifact-count");
+const creditCountEl = document.getElementById("credit-count");
+const keyCountEl = document.getElementById("key-count");
 const statusTextEl = document.getElementById("status-text");
+
+const tradePanelEl = document.getElementById("trade-panel");
+const closeTradeBtn = document.getElementById("close-trade-btn");
+const panelCreditsEl = document.getElementById("panel-credits");
+const panelKeysEl = document.getElementById("panel-keys");
+const inventoryListEl = document.getElementById("inventory-list");
+const keyShopListEl = document.getElementById("key-shop-list");
 
 const TILE_SIZE = 40;
 const ROOM_COLS = canvas.width / TILE_SIZE; // 20
@@ -49,55 +58,73 @@ const artifacts = [
     id: "compass",
     name: "Ancient Compass",
     shape: "circle",
+    value: 10,
     x: 240,
     y: 120,
     radius: 12,
     color: "#f3c669",
     collected: false,
-  },
-  {
-    id: "idol",
-    name: "Jade Idol",
-    shape: "diamond",
-    x: 680,
-    y: 440,
-    radius: 13,
-    color: "#57d19b",
-    collected: false,
-  },
-  {
-    id: "medallion",
-    name: "Sun Medallion",
-    shape: "star",
-    x: 400,
-    y: 120,
-    radius: 13,
-    color: "#ff8c61",
-    collected: false,
+    traded: false,
   },
   {
     id: "crystal",
     name: "Crystal Shard",
     shape: "hexagon",
+    value: 15,
     x: 110,
     y: 100,
     radius: 12,
     color: "#6ec6ff",
     collected: false,
+    traded: false,
   },
   {
     id: "tablet",
     name: "Obsidian Tablet",
     shape: "square",
+    value: 20,
     x: 520,
     y: 450,
     radius: 11,
     color: "#c084fc",
     collected: false,
+    traded: false,
+  },
+  {
+    id: "idol",
+    name: "Jade Idol",
+    shape: "diamond",
+    value: 25,
+    x: 680,
+    y: 440,
+    radius: 13,
+    color: "#57d19b",
+    collected: false,
+    traded: false,
+  },
+  {
+    id: "medallion",
+    name: "Sun Medallion",
+    shape: "star",
+    value: 30,
+    x: 400,
+    y: 120,
+    radius: 13,
+    color: "#ff8c61",
+    collected: false,
+    traded: false,
   },
 ];
 
+const accessKeys = [
+  { id: "bronze", name: "Bronze Access Key", cost: 20, color: "#cd7f32", owned: false },
+  { id: "silver", name: "Silver Access Key", cost: 35, color: "#cbd5e1", owned: false },
+  { id: "gold", name: "Gold Access Key", cost: 45, color: "#facc15", owned: false },
+];
+
 let collectedCount = 0;
+let credits = 0;
+let tradeOpen = false;
 artifactCountEl.textContent = `Artifacts: 0 / ${artifacts.length}`;
 
 function setKeyState(code, isPressed) {
@@ -129,10 +156,22 @@ window.addEventListener("keydown", (e) => {
   }
   setKeyState(e.code, true);
 
-  if (e.code === "KeyE" || e.code === "Space") {
+  if (e.code === "KeyT") {
+    toggleTradePanel();
+    return;
+  }
+
+  if (e.code === "Escape" && tradeOpen) {
+    toggleTradePanel(false);
+    return;
+  }
+
+  if (!tradeOpen && (e.code === "KeyE" || e.code === "Space")) {
     tryInteract();
   }
 });
+
+closeTradeBtn.addEventListener("click", () => toggleTradePanel(false));
 
 window.addEventListener("keyup", (e) => {
   setKeyState(e.code, false);
@@ -161,6 +200,108 @@ function collidesWithRoom(rect) {
   return obstacles.some((obs) => rectsOverlap(rect, obs));
 }
 
+function isNearTradingTable() {
+  const px = player.x + player.width / 2;
+  const py = player.y + player.height / 2;
+  const tableCenterX = 340 + 60;
+  const tableCenterY = 240 + 32;
+  return Math.hypot(px - tableCenterX, py - tableCenterY) <= 85;
+}
+
+function updateHUD() {
+  const heldCount = artifacts.filter((a) => a.collected && !a.traded).length;
+  const ownedKeys = accessKeys.filter((k) => k.owned);
+
+  artifactCountEl.textContent = `Artifacts: ${heldCount} (${collectedCount}/${artifacts.length})`;
+  creditCountEl.textContent = `Credits: ${credits}`;
+  keyCountEl.textContent = `Keys: ${ownedKeys.length}`;
+}
+
+function renderTradePanel() {
+  panelCreditsEl.textContent = credits;
+  const ownedNames = accessKeys.filter((k) => k.owned).map((k) => k.name);
+  panelKeysEl.textContent = ownedNames.length > 0 ? ownedNames.join(", ") : "None";
+
+  const heldArtifacts = artifacts.filter((a) => a.collected && !a.traded);
+  inventoryListEl.innerHTML = "";
+
+  if (heldArtifacts.length === 0) {
+    const li = document.createElement("li");
+    li.className = "empty-msg";
+    li.textContent = "No artifacts in inventory. Explore the room to find some!";
+    inventoryListEl.appendChild(li);
+  } else {
+    for (const art of heldArtifacts) {
+      const li = document.createElement("li");
+      li.className = "trade-item";
+
+      const info = document.createElement("div");
+      info.className = "trade-item-info";
+      info.innerHTML = `<span class="swatch" style="background:${art.color}"></span><span>${art.name} (${art.value} cr)</span>`;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "trade-btn";
+      btn.textContent = `Trade +${art.value}`;
+      btn.addEventListener("click", () => {
+        art.traded = true;
+        credits += art.value;
+        statusTextEl.textContent = `Traded ${art.name} for ${art.value} credits.`;
+        updateHUD();
+        renderTradePanel();
+      });
+
+      li.appendChild(info);
+      li.appendChild(btn);
+      inventoryListEl.appendChild(li);
+    }
+  }
+
+  keyShopListEl.innerHTML = "";
+  for (const keyItem of accessKeys) {
+    const li = document.createElement("li");
+    li.className = "trade-item";
+
+    const info = document.createElement("div");
+    info.className = "trade-item-info";
+    info.innerHTML = `<span class="swatch" style="background:${keyItem.color}"></span><span>${keyItem.name} (${keyItem.cost} cr)</span>`;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "trade-btn";
+    if (keyItem.owned) {
+      btn.textContent = "Owned";
+      btn.disabled = true;
+    } else {
+      btn.textContent = "Exchange";
+      btn.disabled = credits < keyItem.cost;
+      btn.addEventListener("click", () => {
+        if (credits >= keyItem.cost && !keyItem.owned) {
+          credits -= keyItem.cost;
+          keyItem.owned = true;
+          statusTextEl.textContent = `Exchanged ${keyItem.cost} credits for ${keyItem.name}!`;
+          updateHUD();
+          renderTradePanel();
+        }
+      });
+    }
+
+    li.appendChild(info);
+    li.appendChild(btn);
+    keyShopListEl.appendChild(li);
+  }
+}
+
+function toggleTradePanel(forceState) {
+  tradeOpen = typeof forceState === "boolean" ? forceState : !tradeOpen;
+  if (tradeOpen) {
+    renderTradePanel();
+    tradePanelEl.classList.remove("hidden");
+  } else {
+    tradePanelEl.classList.add("hidden");
+  }
+}
+
 function tryInteract() {
   const px = player.x + player.width / 2;
   const py = player.y + player.height / 2;
@@ -171,18 +312,23 @@ function tryInteract() {
     if (dist <= 46) {
       artifact.collected = true;
       collectedCount += 1;
-      artifactCountEl.textContent = `Artifacts: ${collectedCount} / ${artifacts.length}`;
-      if (collectedCount === artifacts.length) {
-        statusTextEl.textContent = "All artifacts collected! You are ready to trade.";
-      } else {
-        statusTextEl.textContent = `Picked up ${artifact.name}!`;
-      }
+      updateHUD();
+      statusTextEl.textContent = `Picked up ${artifact.name} (Value: ${artifact.value} cr).`;
       return;
     }
+  }
+
+  if (isNearTradingTable()) {
+    toggleTradePanel(true);
   }
 }
 
 function update(dt) {
+  if (tradeOpen) {
+    player.isMoving = false;
+    return;
+  }
+
   let dx = 0;
   let dy = 0;
 
@@ -294,6 +440,15 @@ function drawObstacles() {
       ctx.lineTo(obs.x + obs.width, obs.y + obs.height);
       ctx.stroke();
     }
+  }
+
+  if (isNearTradingTable() && !tradeOpen) {
+    ctx.fillStyle = "rgba(17, 19, 26, 0.88)";
+    ctx.fillRect(340, 214, 120, 20);
+    ctx.fillStyle = "#f8e3b0";
+    ctx.font = "11px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Press E to Trade", 400, 228);
   }
 }
 
@@ -437,7 +592,9 @@ function gameLoop(now) {
   drawArtifacts(now / 1000);
   drawPlayer();
 
-  requestAnimationFrame(gameLoop);
+  updateHUD();
+requestAnimationFrame(gameLoop);
 }
 
+updateHUD();
 requestAnimationFrame(gameLoop);
