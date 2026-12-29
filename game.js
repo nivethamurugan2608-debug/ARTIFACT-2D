@@ -195,7 +195,26 @@ const treasureChamber = {
   height: 44,
   unlocked: false,
   openProgress: 0,
+  treasureCollected: false,
 };
+
+function spawnVictoryFireworks() {
+  const colors = ["#facc15", "#38bdf8", "#f43f5e", "#57d19b", "#c084fc"];
+  for (let i = 0; i < 48; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 60 + Math.random() * 140;
+    particles.push({
+      x: treasureChamber.x + treasureChamber.width / 2,
+      y: treasureChamber.y + treasureChamber.height / 2,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1.0 + Math.random() * 0.6,
+      maxLife: 1.6,
+      color: colors[i % colors.length],
+      size: 3 + Math.random() * 3,
+    });
+  }
+}
 const enemies = [];
 
 function playDamageSound() {
@@ -469,6 +488,7 @@ function loadLevel(levelNum) {
   treasureChamber.active = false;
   treasureChamber.unlocked = false;
   treasureChamber.openProgress = 0;
+  treasureChamber.treasureCollected = false;
   particles.length = 0;
   hazards.length = 0;
   movingPlatforms.length = 0;
@@ -1152,6 +1172,29 @@ function update(dt) {
   }
   if (treasureChamber.active && treasureChamber.unlocked && treasureChamber.openProgress < 1) {
     treasureChamber.openProgress = Math.min(1, treasureChamber.openProgress + dt * 0.7);
+  }
+
+  // Final treasure collection & victory animation in Level 4
+  if (
+    treasureChamber.active &&
+    treasureChamber.unlocked &&
+    treasureChamber.openProgress >= 0.85 &&
+    !treasureChamber.treasureCollected &&
+    !levelComplete &&
+    rectsOverlap(player, treasureChamber)
+  ) {
+    treasureChamber.treasureCollected = true;
+    levelComplete = true;
+    spawnVictoryFireworks();
+    playGateUnlockSound();
+    const secsLeft = Math.ceil(timeRemaining);
+    const totalScore = collectedCount * 100 + credits * 10 + secsLeft * 5 + player.hp * 50 + 500;
+    victoryTitleEl.textContent = "Grand Victory!";
+    victoryDescEl.textContent =
+      "You unlocked the Treasure Chamber, claimed the Grand Astral Treasure, and completed all objectives!";
+    victoryStatsEl.textContent = `Final Score: ${totalScore} (+500 Treasure Bonus) | Time Left: ${secsLeft}s | Trades: ${tradesCompleted} | Artifacts: ${collectedCount}/${artifacts.length}`;
+    nextLevelBtn.style.display = "none";
+    victoryPanelEl.classList.remove("hidden");
   }
 
   for (let i = particles.length - 1; i >= 0; i--) {
@@ -1871,6 +1914,13 @@ function gameLoop(now) {
     ctx.strokeStyle = "#facc15";
     ctx.lineWidth = 2.5;
     ctx.strokeRect(treasureChamber.x, treasureChamber.y, treasureChamber.width, treasureChamber.height);
+
+    if (treasureChamber.unlocked && !treasureChamber.treasureCollected) {
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(treasureChamber.x + treasureChamber.width / 2, treasureChamber.y + treasureChamber.height / 2, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   drawArtifacts(now / 1000);
   drawHazards(now / 1000);
