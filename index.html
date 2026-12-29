@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Artifact Trade</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <header class="game-header">
+      <h1>Artifact Trade</h1>
+      <div class="hud">
+        <span id="artifact-count">Artifacts: 0 / 3</span>
+      </div>
+    </header>
+
+    <canvas id="game-canvas" width="800" height="560" aria-label="Artifact Trade 2D Adventure Game"></canvas>
+
+    <footer class="controls-bar">
+      <span><strong>Move:</strong> W A S D or Arrow Keys</span>
+      <span><strong>Interact:</strong> E / Space</span>
+      <span id="status-text">Explore the chamber and collect ancient artifacts.</span>
+    </footer>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
