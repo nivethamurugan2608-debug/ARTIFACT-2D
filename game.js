@@ -25,8 +25,9 @@ const nextLevelBtn = document.getElementById("next-level-btn");
 const restartBtn = document.getElementById("restart-btn");
 
 const TILE_SIZE = 40;
-const ROOM_COLS = canvas.width / TILE_SIZE; // 20
-const ROOM_ROWS = canvas.height / TILE_SIZE; // 14
+let worldWidth = canvas.width;
+let worldHeight = canvas.height;
+const camera = { x: 0, y: 0 };
 
 // Input state
 const keys = {
@@ -301,7 +302,7 @@ window.addEventListener("keydown", (e) => {
 
 closeTradeBtn.addEventListener("click", () => toggleTradePanel(false));
 restartBtn.addEventListener("click", () => loadLevel(currentLevel));
-nextLevelBtn.addEventListener("click", () => loadLevel(2));
+nextLevelBtn.addEventListener("click", () => loadLevel(currentLevel + 1));
 
 window.addEventListener("keyup", (e) => {
   setKeyState(e.code, false);
@@ -345,6 +346,10 @@ function loadLevel(levelNum) {
   artifacts.length = 0;
 
   if (levelNum === 1) {
+    worldWidth = 800;
+    worldHeight = 560;
+    gate.x = 360;
+    gate.y = 0;
     levelTitleEl.textContent = "Artifact Trade — Level 1";
     objectiveBarEl.innerHTML =
       "<strong>Objective:</strong> Collect artifacts, trade for the <strong>Bronze Access Key</strong> (20 cr), unlock the northern gate, and step through.";
@@ -385,7 +390,11 @@ function loadLevel(levelNum) {
       minY: 342,
       maxY: 342,
     });
-  } else {
+  } else if (levelNum === 2) {
+    worldWidth = 800;
+    worldHeight = 560;
+    gate.x = 360;
+    gate.y = 0;
     levelTitleEl.textContent = "Artifact Trade — Level 2 (Obsidian Vault)";
     objectiveBarEl.innerHTML =
       "<strong>Objective:</strong> Dodge sentinels, trade artifacts for both the <strong>Silver Key</strong> (35 cr) &amp; <strong>Gold Key</strong> (45 cr), and unlock the gate!";
@@ -435,7 +444,69 @@ function loadLevel(levelNum) {
       minY: 352,
       maxY: 352,
     });
+  } else {
+    worldWidth = 1400;
+    worldHeight = 1000;
+    gate.x = 660;
+    gate.y = 0;
+    timeRemaining = 180;
+    levelTitleEl.textContent = "Artifact Trade — Level 3 (Ancient Citadel)";
+    objectiveBarEl.innerHTML =
+      "<strong>Objective:</strong> Explore the vast citadel, find <strong>hidden artifacts</strong>, trade for all <strong>3 Access Keys</strong>, and unlock the northern gate!";
+    gate.requiredKeyIds = ["bronze", "silver", "gold"];
+    gate.requiredKeyNames = ["Bronze Key", "Silver Key", "Gold Key"];
+
+    obstacles.push(
+      // Secret SW alcove walls
+      { x: 200, y: 720, width: 40, height: 200, type: "pillar" },
+      { x: 40, y: 720, width: 120, height: 40, type: "pillar" },
+      // Secret NE chamber walls
+      { x: 1120, y: 80, width: 40, height: 220, type: "pillar" },
+      { x: 1160, y: 260, width: 140, height: 40, type: "pillar" },
+      // Central & corridor pillars
+      { x: 520, y: 360, width: 48, height: 180, type: "pillar" },
+      { x: 840, y: 360, width: 48, height: 180, type: "pillar" },
+      { x: 640, y: 680, width: 120, height: 48, type: "pillar" },
+      // Trading stations
+      { x: 640, y: 460, width: 120, height: 64, type: "table", stationName: "Citadel Grand Market" },
+      { x: 280, y: 220, width: 64, height: 56, type: "table", stationName: "Northwest Outpost" },
+      { x: 1060, y: 760, width: 64, height: 56, type: "table", stationName: "Southeast Bazaar" }
+    );
+
+    artifacts.push(
+      { id: "prism", name: "Starlight Prism", shape: "hexagon", value: 20, x: 440, y: 200, radius: 12, color: "#6ec6ff", collected: false, traded: false },
+      { id: "dagger", name: "Shadow Dagger", shape: "diamond", value: 30, hidden: true, x: 110, y: 860, radius: 12, color: "#94a3b8", collected: false, traded: false },
+      { id: "orb", name: "Celestial Orb", shape: "circle", value: 45, rare: true, hidden: true, x: 1260, y: 150, radius: 13, color: "#38bdf8", collected: false, traded: false },
+      { id: "heart", name: "Dragon Heart", shape: "star", value: 60, rare: true, hidden: true, x: 1280, y: 880, radius: 13, color: "#f43f5e", collected: false, traded: false },
+      { id: "ages", name: "Crown of Ages", shape: "square", value: 50, rare: true, x: 700, y: 840, radius: 12, color: "#facc15", collected: false, traded: false }
+    );
+
+    hazards.push(
+      { x: 460, y: 310, vx: 150, vy: 0, minX: 340, maxX: 1040, minY: 310, maxY: 310, radius: 13 },
+      { x: 960, y: 620, vx: -150, vy: 0, minX: 340, maxX: 1040, minY: 620, maxY: 620, radius: 13 }
+    );
+
+    envObstacles.push(
+      { x: 580, y: 580, width: 240, height: 36, type: "lava" },
+      { x: 1180, y: 420, width: 32, height: 32, type: "spikes" }
+    );
+
+    movingPlatforms.push({
+      x: 600,
+      y: 582,
+      width: 64,
+      height: 32,
+      vx: 110,
+      vy: 0,
+      minX: 584,
+      maxX: 752,
+      minY: 582,
+      maxY: 582,
+    });
   }
+
+  camera.x = Math.max(0, Math.min(worldWidth - canvas.width, player.x - canvas.width / 2));
+  camera.y = Math.max(0, Math.min(worldHeight - canvas.height, player.y - canvas.height / 2));
 
   tradePanelEl.classList.add("hidden");
   victoryPanelEl.classList.add("hidden");
@@ -451,8 +522,8 @@ function collidesWithRoom(rect) {
   if (
     rect.x < wallThickness ||
     rect.y < wallThickness ||
-    rect.x + rect.width > canvas.width - wallThickness ||
-    rect.y + rect.height > canvas.height - wallThickness
+    rect.x + rect.width > worldWidth - wallThickness ||
+    rect.y + rect.height > worldHeight - wallThickness
   ) {
     return true;
   }
@@ -788,10 +859,16 @@ function update(dt) {
       if (currentLevel === 1) {
         victoryTitleEl.textContent = "Level 1 Complete!";
         victoryDescEl.textContent = "You traded your artifacts, unlocked the northern gate, and escaped the chamber.";
+        nextLevelBtn.textContent = "Next Level (Level 2)";
+        nextLevelBtn.style.display = "inline-block";
+      } else if (currentLevel === 2) {
+        victoryTitleEl.textContent = "Level 2 Complete!";
+        victoryDescEl.textContent = "You conquered the Obsidian Vault! Ready for the Ancient Citadel?";
+        nextLevelBtn.textContent = "Next Level (Level 3)";
         nextLevelBtn.style.display = "inline-block";
       } else {
-        victoryTitleEl.textContent = "Level 2 Complete!";
-        victoryDescEl.textContent = "You conquered the Obsidian Vault and mastered Artifact Trade!";
+        victoryTitleEl.textContent = "Level 3 Complete!";
+        victoryDescEl.textContent = "You uncovered the hidden artifacts and mastered Artifact Trade!";
         nextLevelBtn.style.display = "none";
       }
       victoryPanelEl.classList.remove("hidden");
@@ -799,30 +876,40 @@ function update(dt) {
   } else {
     player.walkTimer = 0;
   }
+  // Smooth camera follow
+  const targetCamX = Math.max(0, Math.min(worldWidth - canvas.width, player.x + player.width / 2 - canvas.width / 2));
+  const targetCamY = Math.max(0, Math.min(worldHeight - canvas.height, player.y + player.height / 2 - canvas.height / 2));
+  camera.x += (targetCamX - camera.x) * Math.min(1, dt * 8);
+  camera.y += (targetCamY - camera.y) * Math.min(1, dt * 8);
 }
 
 function drawRoom() {
+  const cols = Math.ceil(worldWidth / TILE_SIZE);
+  const rows = Math.ceil(worldHeight / TILE_SIZE);
+
   // Floor tiles
-  for (let row = 0; row < ROOM_ROWS; row++) {
-    for (let col = 0; col < ROOM_COLS; col++) {
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
       const x = col * TILE_SIZE;
       const y = row * TILE_SIZE;
       const isBorder =
-        row === 0 || row === ROOM_ROWS - 1 || col === 0 || col === ROOM_COLS - 1;
+        row === 0 || row === rows - 1 || col === 0 || col === cols - 1;
 
       if (isBorder) {
         // Stone perimeter walls
-        ctx.fillStyle = currentLevel === 1 ? "#2d323e" : "#3a222b";
+        ctx.fillStyle = currentLevel === 1 ? "#2d323e" : currentLevel === 2 ? "#3a222b" : "#1e2e2a";
         ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-        ctx.strokeStyle = currentLevel === 1 ? "#21252f" : "#26141b";
+        ctx.strokeStyle = currentLevel === 1 ? "#21252f" : currentLevel === 2 ? "#26141b" : "#131f1c";
         ctx.lineWidth = 2;
         ctx.strokeRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
       } else {
         // Checkerboard stone floor
         if (currentLevel === 1) {
           ctx.fillStyle = (row + col) % 2 === 0 ? "#232732" : "#20242e";
-        } else {
+        } else if (currentLevel === 2) {
           ctx.fillStyle = (row + col) % 2 === 0 ? "#261c24" : "#21171f";
+        } else {
+          ctx.fillStyle = (row + col) % 2 === 0 ? "#182422" : "#15201e";
         }
         ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
       }
@@ -1044,6 +1131,12 @@ function drawArtifacts(timeSec) {
   for (const artifact of artifacts) {
     if (artifact.collected) continue;
 
+    const dist = Math.hypot(px - artifact.x, py - artifact.y);
+    if (artifact.hidden && dist > 120) {
+      // Hidden artifact: only faintly shimmer until player is nearby
+      continue;
+    }
+
     const bob = Math.sin(timeSec * 3 + artifact.x) * 3;
     const drawY = artifact.y + bob;
 
@@ -1065,7 +1158,6 @@ function drawArtifacts(timeSec) {
     drawArtifactShape(artifact, drawY);
 
     // Interaction prompt when player is nearby
-    const dist = Math.hypot(px - artifact.x, py - artifact.y);
     if (dist <= 46) {
       ctx.fillStyle = "rgba(17, 19, 26, 0.85)";
       ctx.fillRect(artifact.x - 42, drawY - 34, 84, 18);
@@ -1129,6 +1221,45 @@ function drawPlayer() {
   ctx.fill();
 }
 
+function drawMinimap() {
+  const mapW = 140;
+  const mapH = Math.round((worldHeight / worldWidth) * mapW);
+  const pad = 12;
+  const mx = canvas.width - mapW - pad;
+  const my = canvas.height - mapH - pad;
+  const sx = mapW / worldWidth;
+  const sy = mapH / worldHeight;
+
+  ctx.fillStyle = "rgba(15, 17, 23, 0.82)";
+  ctx.fillRect(mx, my, mapW, mapH);
+  ctx.strokeStyle = "rgba(243, 198, 105, 0.5)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(mx, my, mapW, mapH);
+
+  // Obstacles & trading stations
+  for (const obs of obstacles) {
+    ctx.fillStyle = obs.type === "table" ? "#f3c669" : "#4b5563";
+    ctx.fillRect(mx + obs.x * sx, my + obs.y * sy, Math.max(2, obs.width * sx), Math.max(2, obs.height * sy));
+  }
+
+  // Gate
+  ctx.fillStyle = gate.unlocked ? "#6ec6ff" : "#f59e0b";
+  ctx.fillRect(mx + gate.x * sx, my + gate.y * sy, Math.max(4, gate.width * sx), 4);
+
+  // Visible artifacts
+  for (const art of artifacts) {
+    if (art.collected || art.hidden) continue;
+    ctx.fillStyle = art.color;
+    ctx.fillRect(mx + art.x * sx - 1.5, my + art.y * sy - 1.5, 3, 3);
+  }
+
+  // Player dot
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(mx + (player.x + player.width / 2) * sx, my + (player.y + player.height / 2) * sy, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 let lastTime = performance.now();
 
 function gameLoop(now) {
@@ -1138,6 +1269,8 @@ function gameLoop(now) {
   update(dt);
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.translate(-camera.x, -camera.y);
   drawRoom();
   drawEnvironmentalObstacles();
   drawMovingPlatforms();
@@ -1146,9 +1279,11 @@ function gameLoop(now) {
   drawHazards(now / 1000);
   drawPlayer();
   drawParticles();
+  ctx.restore();
 
-  updateHUD();
-requestAnimationFrame(gameLoop);
+  drawMinimap();
+
+  requestAnimationFrame(gameLoop);
 }
 
 updateHUD();
