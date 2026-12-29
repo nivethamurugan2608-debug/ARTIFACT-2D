@@ -1,6 +1,11 @@
 const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 
+window.addEventListener("error", (e) => {
+  const el = document.getElementById("status-text");
+  if (el) el.textContent = `JS Error: ${e.message} (line ${e.lineno})`;
+});
+
 const hpDisplayEl = document.getElementById("hp-display");
 const timerDisplayEl = document.getElementById("timer-display");
 const artifactCountEl = document.getElementById("artifact-count");
