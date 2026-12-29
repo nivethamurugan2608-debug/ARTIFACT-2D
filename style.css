@@ -297,6 +297,17 @@ body {
   font-weight: 600;
 }
 
+.rare-badge {
+  background: rgba(243, 198, 105, 0.2);
+  border: 1px solid #f3c669;
+  color: #f3c669;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
 .empty-msg {
   color: #8f96a6;
   font-size: 0.86rem;

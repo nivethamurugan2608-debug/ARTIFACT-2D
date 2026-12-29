@@ -199,6 +199,45 @@ function playGateUnlockSound() {
   });
 }
 
+function spawnRareParticles(x, y, color) {
+  for (let i = 0; i < 24; i++) {
+    const angle = (Math.PI * 2 * i) / 24;
+    const speed = 55 + Math.random() * 95;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 0.65 + Math.random() * 0.35,
+      maxLife: 1.0,
+      color: i % 2 === 0 ? color : "#facc15",
+      size: 2.5 + Math.random() * 2.5,
+    });
+  }
+}
+
+function playRarePickupSound() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+
+  const audioCtx = new AudioCtx();
+  const now = audioCtx.currentTime;
+  const notes = [659.25, 880, 1174.66];
+  notes.forEach((freq, idx) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const start = now + idx * 0.06;
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.12, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(start);
+    osc.stop(start + 0.3);
+  });
+}
+
 function spawnGateParticles() {
   for (let i = 0; i < 28; i++) {
     const angle = Math.random() * Math.PI * 2;
@@ -328,8 +367,8 @@ function loadLevel(levelNum) {
       { id: "compass", name: "Ancient Compass", shape: "circle", value: 10, x: 240, y: 120, radius: 12, color: "#f3c669", collected: false, traded: false },
       { id: "crystal", name: "Crystal Shard", shape: "hexagon", value: 15, x: 110, y: 100, radius: 12, color: "#6ec6ff", collected: false, traded: false },
       { id: "tablet", name: "Obsidian Tablet", shape: "square", value: 20, x: 520, y: 450, radius: 11, color: "#c084fc", collected: false, traded: false },
-      { id: "idol", name: "Jade Idol", shape: "diamond", value: 25, x: 680, y: 440, radius: 13, color: "#57d19b", collected: false, traded: false },
-      { id: "medallion", name: "Sun Medallion", shape: "star", value: 30, x: 400, y: 120, radius: 13, color: "#ff8c61", collected: false, traded: false }
+      { id: "idol", name: "Jade Idol", shape: "diamond", value: 25, rare: true, x: 680, y: 440, radius: 13, color: "#57d19b", collected: false, traded: false },
+      { id: "medallion", name: "Sun Medallion", shape: "star", value: 30, rare: true, x: 400, y: 120, radius: 13, color: "#ff8c61", collected: false, traded: false }
     );
 
     // Moving platform & environmental obstacle in Level 1
@@ -349,9 +388,9 @@ function loadLevel(levelNum) {
   } else {
     levelTitleEl.textContent = "Artifact Trade — Level 2 (Obsidian Vault)";
     objectiveBarEl.innerHTML =
-      "<strong>Objective:</strong> Dodge the patrolling sentinels, trade artifacts for the <strong>Silver Access Key</strong> (35 cr), and unlock the northern gate!";
-    gate.requiredKeyId = "silver";
-    gate.requiredKeyName = "Silver Access Key";
+      "<strong>Objective:</strong> Dodge sentinels, trade rare artifacts for the <strong>Gold Access Key</strong> (45 cr), and unlock the northern gate!";
+    gate.requiredKeyId = "gold";
+    gate.requiredKeyName = "Gold Access Key";
 
     obstacles.push(
       { x: 220, y: 100, width: 40, height: 140, type: "pillar" },
@@ -369,8 +408,8 @@ function loadLevel(levelNum) {
       { id: "scarab", name: "Emerald Scarab", shape: "hexagon", value: 15, x: 120, y: 100, radius: 12, color: "#34d399", collected: false, traded: false },
       { id: "crown", name: "Ruby Crown", shape: "star", value: 25, x: 680, y: 100, radius: 13, color: "#f87171", collected: false, traded: false },
       { id: "amulet", name: "Void Amulet", shape: "diamond", value: 35, x: 120, y: 460, radius: 13, color: "#a78bfa", collected: false, traded: false },
-      { id: "feather", name: "Phoenix Feather", shape: "circle", value: 40, x: 680, y: 460, radius: 12, color: "#fb923c", collected: false, traded: false },
-      { id: "relic", name: "Ancient Relic", shape: "square", value: 50, x: 400, y: 100, radius: 12, color: "#facc15", collected: false, traded: false }
+      { id: "feather", name: "Phoenix Feather", shape: "circle", value: 40, rare: true, x: 680, y: 460, radius: 12, color: "#fb923c", collected: false, traded: false },
+      { id: "relic", name: "Ancient Relic", shape: "square", value: 50, rare: true, x: 400, y: 100, radius: 12, color: "#facc15", collected: false, traded: false }
     );
 
     hazards.push(
@@ -469,7 +508,8 @@ function renderTradePanel() {
 
     const info = document.createElement("div");
     info.className = "trade-item-info";
-    info.innerHTML = `<span class="swatch" style="background:${art.color}"></span><span><strong>${art.name}</strong> &middot; Qty: ${qty} &middot; Value: ${art.value} cr</span>`;
+    const rareTag = art.rare ? `<span class="rare-badge">Rare</span>` : "";
+    info.innerHTML = `<span class="swatch" style="background:${art.color}"></span><span><strong>${art.name}</strong> ${rareTag} &middot; Qty: ${qty} &middot; Value: ${art.value} cr</span>`;
 
     const btn = document.createElement("button");
     btn.type = "button";
@@ -560,8 +600,14 @@ function tryInteract() {
     if (dist <= 46) {
       artifact.collected = true;
       collectedCount += 1;
+      if (artifact.rare) {
+        spawnRareParticles(artifact.x, artifact.y, artifact.color);
+        playRarePickupSound();
+        statusTextEl.textContent = `RARE ARTIFACT! Picked up ${artifact.name} (Value: ${artifact.value} cr).`;
+      } else {
+        statusTextEl.textContent = `Picked up ${artifact.name} (Value: ${artifact.value} cr).`;
+      }
       updateHUD();
-      statusTextEl.textContent = `Picked up ${artifact.name} (Value: ${artifact.value} cr).`;
       return;
     }
   }
@@ -989,10 +1035,18 @@ function drawArtifacts(timeSec) {
     const bob = Math.sin(timeSec * 3 + artifact.x) * 3;
     const drawY = artifact.y + bob;
 
-    // Glow
+    // Glow (rare artifacts get a pulsing outer aura)
+    if (artifact.rare) {
+      const pulse = 1 + Math.sin(timeSec * 5 + artifact.x) * 0.2;
+      ctx.beginPath();
+      ctx.arc(artifact.x, drawY, (artifact.radius + 10) * pulse, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     ctx.beginPath();
     ctx.arc(artifact.x, drawY, artifact.radius + 6, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(243, 198, 105, 0.16)";
+    ctx.fillStyle = artifact.rare ? "rgba(250, 204, 21, 0.24)" : "rgba(243, 198, 105, 0.16)";
     ctx.fill();
 
     // Artifact body
