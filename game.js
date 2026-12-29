@@ -23,6 +23,11 @@ const objectiveBarEl = document.getElementById("objective-bar");
 const victoryTitleEl = document.getElementById("victory-title");
 const victoryDescEl = document.getElementById("victory-desc");
 const nextLevelBtn = document.getElementById("next-level-btn");
+const levelSelectEl = document.getElementById("level-select");
+const pauseBtn = document.getElementById("pause-btn");
+const pausePanelEl = document.getElementById("pause-panel");
+const resumeBtn = document.getElementById("resume-btn");
+const pauseRestartBtn = document.getElementById("pause-restart-btn");
 const restartBtn = document.getElementById("restart-btn");
 
 const TILE_SIZE = 40;
@@ -180,6 +185,7 @@ let collectedCount = 0;
 let tradesCompleted = 0;
 let credits = 0;
 let tradeOpen = false;
+let isPaused = false;
 let levelComplete = false;
 let levelFailed = false;
 let timeRemaining = 90;
@@ -429,6 +435,11 @@ window.addEventListener("keydown", (e) => {
   }
   setKeyState(e.code, true);
 
+  if (e.code === "KeyP") {
+    togglePause();
+    return;
+  }
+
   if (e.code === "KeyT") {
     toggleTradePanel();
     return;
@@ -447,6 +458,17 @@ window.addEventListener("keydown", (e) => {
 closeTradeBtn.addEventListener("click", () => toggleTradePanel(false));
 restartBtn.addEventListener("click", () => loadLevel(currentLevel));
 nextLevelBtn.addEventListener("click", () => loadLevel(currentLevel + 1));
+pauseBtn.addEventListener("click", () => togglePause());
+resumeBtn.addEventListener("click", () => togglePause(false));
+pauseRestartBtn.addEventListener("click", () => loadLevel(currentLevel));
+levelSelectEl.addEventListener("change", (e) => loadLevel(Number(e.target.value)));
+
+function togglePause(forceState) {
+  if (levelComplete || levelFailed) return;
+  isPaused = typeof forceState === "boolean" ? forceState : !isPaused;
+  pausePanelEl.classList.toggle("hidden", !isPaused);
+  pauseBtn.textContent = isPaused ? "Resume (P)" : "Pause (P)";
+}
 
 window.addEventListener("keyup", (e) => {
   setKeyState(e.code, false);
@@ -463,6 +485,10 @@ function rectsOverlap(a, b) {
 
 function loadLevel(levelNum) {
   currentLevel = levelNum;
+  levelSelectEl.value = String(levelNum);
+  isPaused = false;
+  pausePanelEl.classList.add("hidden");
+  pauseBtn.textContent = "Pause (P)";
   player.x = 120;
   player.y = 280;
   player.facing = "down";
@@ -1141,6 +1167,11 @@ function tryInteract() {
 }
 
 function update(dt) {
+  if (isPaused) {
+    player.isMoving = false;
+    return;
+  }
+
   if (!levelComplete && !levelFailed) {
     timeRemaining = Math.max(0, timeRemaining - dt);
     updateHUD();

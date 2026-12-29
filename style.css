@@ -37,6 +37,21 @@ body {
   color: #f3c669;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.level-select {
+  background: #1f2430;
+  color: #f8e3b0;
+  border: 1px solid rgba(243, 198, 105, 0.35);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 0.85rem;
+}
+
 .hud {
   display: flex;
   align-items: center;
