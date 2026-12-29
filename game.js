@@ -165,6 +165,14 @@ const specialCombos = [
     hint: "Find hidden Celestial Orb (NE) & Dragon Heart (SE) in Level 3.",
     owned: false,
   },
+  {
+    id: "sanctum-grand-key",
+    name: "Sanctum Grand Key",
+    color: "#f43f5e",
+    requires: ["scepter", "eternity", "chalice"],
+    hint: "Exchange Astral Scepter, Eternity Crown & Cosmic Chalice in the Astral Sanctum.",
+    owned: false,
+  },
 ];
 
 let currentLevel = 1;
@@ -942,12 +950,17 @@ function renderTradePanel() {
 
     const info = document.createElement("div");
     info.className = "trade-item-info";
-    const reqNames = reqArts.map((a) => a.name).join(" + ");
+    const reqStatus = reqArts
+      .map((a) => {
+        const has = a.collected && !a.traded;
+        return `${a.name} (${has ? "✓" : "✗"})`;
+      })
+      .join(", ");
     const hintHtml =
       !combo.owned && missing.length > 0
-        ? `<br><small style="color:#f3c669">Hint: Missing ${missing.map((m) => m.name).join(", ")}. ${combo.hint}</small>`
+        ? `<br><small style="color:#f3c669">Hint: ${combo.hint}</small>`
         : "";
-    info.innerHTML = `<span class="swatch" style="background:${combo.color}"></span><span><strong>${combo.name}</strong> (${reqNames})${hintHtml}</span>`;
+    info.innerHTML = `<span class="swatch" style="background:${combo.color}"></span><span><strong>${combo.name}</strong><br><small>Requires: ${reqStatus}</small>${hintHtml}</span>`;
 
     const btn = document.createElement("button");
     btn.type = "button";
