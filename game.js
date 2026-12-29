@@ -1,6 +1,7 @@
 const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 
+const hpDisplayEl = document.getElementById("hp-display");
 const timerDisplayEl = document.getElementById("timer-display");
 const artifactCountEl = document.getElementById("artifact-count");
 const creditCountEl = document.getElementById("credit-count");
@@ -47,7 +48,12 @@ const player = {
   facing: "down",
   walkTimer: 0,
   isMoving: false,
+  hp: 3,
+  maxHp: 3,
+  invulnTimer: 0,
 };
+
+let damageFlashTimer = 0;
 
 // Solid obstacles inside the exploration room (x, y, width, height, type)
 const obstacles = [
@@ -170,11 +176,71 @@ let levelFailed = false;
 let timeRemaining = 90;
 artifactCountEl.textContent = `Artifacts: 0 / ${artifacts.length}`;
 
-// Patrolling hazards (used in Level 2 to increase collection difficulty)
+// Enemy characters guarding valuable artifacts
+const enemies = [];
+
+function playDamageSound() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+
+  const audioCtx = new AudioCtx();
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(180, now);
+  osc.frequency.exponentialRampToValueAtTime(65, now + 0.22);
+  gain.gain.setValueAtTime(0.18, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.25);
+}
+
+function damagePlayer(reason, knockX = 0, knockY = 0) {
+  if (player.invulnTimer > 0 || levelComplete || levelFailed) return;
+
+  player.hp = Math.max(0, player.hp - 1);
+  player.invulnTimer = 1.2;
+  damageFlashTimer = 0.25;
+  playDamageSound();
+
+  // Knockback if space is clear
+  const knocked = {
+    x: player.x + knockX,
+    y: player.y + knockY,
+    width: player.width,
+    height: player.height,
+  };
+  if (!collidesWithRoom(knocked)) {
+    player.x = knocked.x;
+    player.y = knocked.y;
+  }
+
+  updateHUD();
+  if (player.hp <= 0) {
+    levelFailed = true;
+    tradeOpen = false;
+    tradePanelEl.classList.add("hidden");
+    victoryTitleEl.textContent = "Defeated!";
+    victoryDescEl.textContent = "You lost all your health to the chamber's guardians.";
+    victoryStatsEl.textContent = `Artifacts Collected: ${collectedCount}/${artifacts.length} | Credits: ${credits}`;
+    nextLevelBtn.style.display = "none";
+    victoryPanelEl.classList.remove("hidden");
+  } else {
+    statusTextEl.textContent = `${reason} (-1 HP)`;
+  }
+}
 const hazards = [];
 // Moving platforms and environmental obstacles
 const movingPlatforms = [];
 const envObstacles = [];
+// Shifting stage geometry (timed pathways) and moving solid obstacles
+const shiftingBarriers = [];
+const movingObstacles = [];
+let envCycleTimer = 0;
+let envBlend = 0; // Smoothly transitions 0..1 between Calm and Surge states
 
 // First locked gate at the top-center of the chamber
 const gate = {
@@ -350,7 +416,10 @@ function loadLevel(levelNum) {
   player.y = 280;
   player.facing = "down";
   player.walkTimer = 0;
-  player.isMoving = false;
+  player.hp = player.maxHp;
+  player.invulnTimer = 0;
+  damageFlashTimer = 0;
+  enemies.length = 0;
 
   collectedCount = 0;
   credits = 0;
@@ -364,6 +433,10 @@ function loadLevel(levelNum) {
   hazards.length = 0;
   movingPlatforms.length = 0;
   envObstacles.length = 0;
+  shiftingBarriers.length = 0;
+  movingObstacles.length = 0;
+  envCycleTimer = 0;
+  envBlend = 0;
 
   for (const k of accessKeys) {
     k.owned = false;
@@ -420,6 +493,19 @@ function loadLevel(levelNum) {
       minY: 342,
       maxY: 342,
     });
+    // Enemy guarding the Sun Medallion in Level 1
+    enemies.push({
+      x: 400,
+      y: 165,
+      width: 26,
+      height: 26,
+      vx: 85,
+      vy: 0,
+      minX: 330,
+      maxX: 470,
+      minY: 165,
+      maxY: 165,
+    });
   } else if (levelNum === 2) {
     worldWidth = 800;
     worldHeight = 560;
@@ -473,6 +559,43 @@ function loadLevel(levelNum) {
       maxX: 452,
       minY: 352,
       maxY: 352,
+    });
+
+    // Timed pathway & moving obstacle in Level 2
+    shiftingBarriers.push({
+      x: 360,
+      y: 160,
+      width: 80,
+      height: 24,
+      cycle: 6.0,
+      openDuration: 3.0,
+      timer: 0,
+      closedProgress: 0,
+    });
+    movingObstacles.push({
+      x: 280,
+      y: 440,
+      width: 36,
+      height: 36,
+      vx: 95,
+      vy: 0,
+      minX: 270,
+      maxX: 490,
+      minY: 440,
+      maxY: 440,
+    });
+
+    enemies.push({
+      x: 400,
+      y: 145,
+      width: 26,
+      height: 26,
+      vx: 110,
+      vy: 0,
+      minX: 310,
+      maxX: 490,
+      minY: 145,
+      maxY: 145,
     });
   } else {
     worldWidth = 1400;
@@ -533,6 +656,21 @@ function loadLevel(levelNum) {
       minY: 582,
       maxY: 582,
     });
+
+    // Shifting barriers (limited-time pathways) & moving obstacles in Level 3
+    shiftingBarriers.push(
+      { x: 160, y: 720, width: 40, height: 40, cycle: 7.0, openDuration: 3.2, timer: 0, closedProgress: 0 },
+      { x: 1120, y: 300, width: 40, height: 80, cycle: 6.5, openDuration: 3.0, timer: 2.0, closedProgress: 0 }
+    );
+    movingObstacles.push(
+      { x: 400, y: 420, width: 40, height: 40, vx: 0, vy: 90, minX: 400, maxX: 400, minY: 360, maxY: 520 },
+      { x: 940, y: 480, width: 40, height: 40, vx: 0, vy: -90, minX: 940, maxX: 940, minY: 360, maxY: 520 }
+    );
+
+    enemies.push(
+      { x: 700, y: 780, width: 28, height: 28, vx: 120, vy: 0, minX: 580, maxX: 820, minY: 780, maxY: 780 },
+      { x: 1240, y: 840, width: 28, height: 28, vx: 0, vy: 95, minX: 1240, maxX: 1240, minY: 780, maxY: 910 }
+    );
   }
 
   camera.x = Math.max(0, Math.min(worldWidth - canvas.width, player.x - canvas.width / 2));
@@ -558,7 +696,10 @@ function collidesWithRoom(rect) {
     return true;
   }
 
-  return obstacles.some((obs) => rectsOverlap(rect, obs));
+  if (obstacles.some((obs) => rectsOverlap(rect, obs))) return true;
+  if (movingObstacles.some((m) => rectsOverlap(rect, m))) return true;
+  if (shiftingBarriers.some((b) => b.closedProgress > 0.5 && rectsOverlap(rect, b))) return true;
+  return false;
 }
 
 function isNearGate() {
@@ -588,6 +729,7 @@ function updateHUD() {
   const ownedKeys = accessKeys.filter((k) => k.owned);
 
   const secs = Math.ceil(timeRemaining);
+  hpDisplayEl.textContent = `HP: ${"♥".repeat(player.hp)}${"♡".repeat(player.maxHp - player.hp)}`;
   timerDisplayEl.textContent = `Time: ${secs}s`;
   timerDisplayEl.classList.toggle("urgent", secs <= 15);
   artifactCountEl.textContent = `Artifacts: ${heldCount} (${collectedCount}/${artifacts.length})`;
@@ -815,6 +957,44 @@ function update(dt) {
     }
   }
 
+  // Smooth environmental state transition (Calm <-> Surge)
+  envCycleTimer += dt;
+  const targetBlend = Math.sin(envCycleTimer * 0.6) > 0 ? 1 : 0;
+  envBlend += (targetBlend - envBlend) * Math.min(1, dt * 1.5);
+
+  // Update shifting stage barriers (limited-time pathways)
+  for (const b of shiftingBarriers) {
+    b.timer = (b.timer + dt) % b.cycle;
+    const isOpen = b.timer < b.openDuration;
+    const targetClosed = isOpen ? 0 : 1;
+    b.closedProgress += (targetClosed - b.closedProgress) * Math.min(1, dt * 6);
+  }
+
+  if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+  if (damageFlashTimer > 0) damageFlashTimer = Math.max(0, damageFlashTimer - dt);
+
+  // Update guardian enemies
+  for (const e of enemies) {
+    e.x += e.vx * dt;
+    e.y += e.vy * dt;
+    if (e.x < e.minX || e.x > e.maxX) e.vx *= -1;
+    if (e.y < e.minY || e.y > e.maxY) e.vy *= -1;
+
+    if (!tradeOpen && !levelComplete && !levelFailed && rectsOverlap(player, e)) {
+      const kx = player.x < e.x ? -24 : 24;
+      const ky = player.y < e.y ? -24 : 24;
+      damagePlayer("Caught by an Artifact Guardian!", kx, ky);
+    }
+  }
+
+  // Update moving solid obstacles
+  for (const m of movingObstacles) {
+    m.x += m.vx * dt;
+    m.y += m.vy * dt;
+    if (m.x < m.minX || m.x > m.maxX) m.vx *= -1;
+    if (m.y < m.minY || m.y > m.maxY) m.vy *= -1;
+  }
+
   // Update moving platforms and carry player if standing on one
   for (const plat of movingPlatforms) {
     const stepX = plat.vx * dt;
@@ -868,7 +1048,10 @@ function update(dt) {
   }
 
   if (tradeOpen || levelComplete || levelFailed) {
-    player.isMoving = false;
+    player.hp = player.maxHp;
+  player.invulnTimer = 0;
+  damageFlashTimer = 0;
+  enemies.length = 0;
     return;
   }
 
@@ -1078,6 +1261,35 @@ function drawEnvironmentalObstacles() {
   }
 }
 
+function drawShiftingAndMovingObstacles() {
+  // Shifting barriers (timed pathways)
+  for (const b of shiftingBarriers) {
+    if (b.closedProgress > 0.05) {
+      ctx.globalAlpha = 0.25 + 0.75 * b.closedProgress;
+      ctx.fillStyle = b.closedProgress > 0.5 ? "#7c3aed" : "#6ec6ff";
+      ctx.fillRect(b.x, b.y, b.width, b.height);
+      ctx.strokeStyle = "#ddd6fe";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(b.x, b.y, b.width, b.height);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.strokeStyle = "rgba(110, 198, 255, 0.35)";
+      ctx.setLineDash([4, 4]);
+      ctx.strokeRect(b.x, b.y, b.width, b.height);
+      ctx.setLineDash([]);
+    }
+  }
+
+  // Moving solid obstacles
+  for (const m of movingObstacles) {
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(m.x, m.y, m.width, m.height);
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(m.x, m.y, m.width, m.height);
+  }
+}
+
 function drawMovingPlatforms() {
   for (const plat of movingPlatforms) {
     ctx.fillStyle = "#855836";
@@ -1085,6 +1297,33 @@ function drawMovingPlatforms() {
     ctx.strokeStyle = "#f3c669";
     ctx.lineWidth = 2;
     ctx.strokeRect(plat.x, plat.y, plat.width, plat.height);
+  }
+}
+
+function drawEnemies() {
+  for (const e of enemies) {
+    const cx = e.x + e.width / 2;
+    const cy = e.y + e.height / 2;
+
+    // Danger aura
+    ctx.beginPath();
+    ctx.arc(cx, cy, e.width * 0.75, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(239, 68, 68, 0.18)";
+    ctx.fill();
+
+    // Guardian body
+    ctx.fillStyle = "#991b1b";
+    ctx.beginPath();
+    ctx.roundRect(e.x, e.y, e.width, e.height, 6);
+    ctx.fill();
+    ctx.strokeStyle = "#fca5a5";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Glowing eyes
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(cx - 5, cy - 3, 3, 3);
+    ctx.fillRect(cx + 2, cy - 3, 3, 3);
   }
 }
 
@@ -1247,6 +1486,9 @@ function drawArtifacts(timeSec) {
 }
 
 function drawPlayer() {
+  if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 12) % 2 === 0) {
+    return; // Blink during invulnerability frames
+  }
   const bob = player.isMoving ? Math.sin(player.walkTimer) * 2 : 0;
   const cx = player.x + player.width / 2;
   const cy = player.y + player.height / 2 + bob;
@@ -1351,12 +1593,26 @@ function gameLoop(now) {
   drawRoom();
   drawEnvironmentalObstacles();
   drawMovingPlatforms();
+  drawShiftingAndMovingObstacles();
   drawObstacles();
   drawArtifacts(now / 1000);
   drawHazards(now / 1000);
+  drawEnemies();
   drawPlayer();
   drawParticles();
   ctx.restore();
+
+  // Damage flash overlay
+  if (damageFlashTimer > 0) {
+    ctx.fillStyle = `rgba(239, 68, 68, ${damageFlashTimer * 1.4})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // Subtle environmental state tint overlay
+  if (envBlend > 0.01) {
+    ctx.fillStyle = `rgba(124, 58, 237, ${0.07 * envBlend})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
 
   drawMinimap();
 

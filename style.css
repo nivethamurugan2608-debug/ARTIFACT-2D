@@ -54,6 +54,11 @@ body {
   color: rgba(255, 255, 255, 0.25);
 }
 
+.hud-hp {
+  color: #f87171;
+  letter-spacing: 0.05em;
+}
+
 .hud-timer {
   color: #6ec6ff;
   font-variant-numeric: tabular-nums;
