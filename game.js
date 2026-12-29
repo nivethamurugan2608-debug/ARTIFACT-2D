@@ -254,6 +254,19 @@ const gate = {
   openProgress: 0, // 0 = closed, 1 = fully open
 };
 
+// Special locked region gate requiring rare artifacts / special key
+const specialGate = {
+  active: false,
+  x: 0,
+  y: 0,
+  width: 40,
+  height: 48,
+  requiredArtifactId: "heart",
+  requiredArtifactName: "Dragon Heart (Rare)",
+  unlocked: false,
+  openProgress: 0,
+};
+
 const particles = [];
 
 function playGateUnlockSound() {
@@ -429,6 +442,9 @@ function loadLevel(levelNum) {
   timeRemaining = levelNum === 1 ? 90 : 120;
   gate.unlocked = false;
   gate.openProgress = 0;
+  specialGate.active = false;
+  specialGate.unlocked = false;
+  specialGate.openProgress = 0;
   particles.length = 0;
   hazards.length = 0;
   movingPlatforms.length = 0;
@@ -494,6 +510,15 @@ function loadLevel(levelNum) {
       maxY: 342,
     });
     // Enemy guarding the Sun Medallion in Level 1
+    // Special locked region in Level 3 requiring a rare artifact
+    specialGate.active = true;
+    specialGate.x = 1120;
+    specialGate.y = 260;
+    specialGate.width = 40;
+    specialGate.height = 40;
+    specialGate.requiredArtifactId = "prism";
+    specialGate.requiredArtifactName = "Starlight Prism";
+
     enemies.push({
       x: 400,
       y: 165,
@@ -585,6 +610,15 @@ function loadLevel(levelNum) {
       maxY: 440,
     });
 
+    // Special locked region in Level 3 requiring a rare artifact
+    specialGate.active = true;
+    specialGate.x = 1120;
+    specialGate.y = 260;
+    specialGate.width = 40;
+    specialGate.height = 40;
+    specialGate.requiredArtifactId = "prism";
+    specialGate.requiredArtifactName = "Starlight Prism";
+
     enemies.push({
       x: 400,
       y: 145,
@@ -667,6 +701,15 @@ function loadLevel(levelNum) {
       { x: 940, y: 480, width: 40, height: 40, vx: 0, vy: -90, minX: 940, maxX: 940, minY: 360, maxY: 520 }
     );
 
+    // Special locked region in Level 3 requiring a rare artifact
+    specialGate.active = true;
+    specialGate.x = 1120;
+    specialGate.y = 260;
+    specialGate.width = 40;
+    specialGate.height = 40;
+    specialGate.requiredArtifactId = "prism";
+    specialGate.requiredArtifactName = "Starlight Prism";
+
     enemies.push(
       { x: 700, y: 780, width: 28, height: 28, vx: 120, vy: 0, minX: 580, maxX: 820, minY: 780, maxY: 780 },
       { x: 1240, y: 840, width: 28, height: 28, vx: 0, vy: 95, minX: 1240, maxX: 1240, minY: 780, maxY: 910 }
@@ -699,6 +742,7 @@ function collidesWithRoom(rect) {
   if (obstacles.some((obs) => rectsOverlap(rect, obs))) return true;
   if (movingObstacles.some((m) => rectsOverlap(rect, m))) return true;
   if (shiftingBarriers.some((b) => b.closedProgress > 0.5 && rectsOverlap(rect, b))) return true;
+  if (specialGate.active && !specialGate.unlocked && rectsOverlap(rect, specialGate)) return true;
   return false;
 }
 
@@ -902,6 +946,23 @@ function tryInteract() {
     }
   }
 
+  if (specialGate.active && !specialGate.unlocked) {
+    const gx = specialGate.x + specialGate.width / 2;
+    const gy = specialGate.y + specialGate.height / 2;
+    if (Math.hypot(px - gx, py - gy) <= 64) {
+      const hasRare = artifacts.some((a) => a.id === specialGate.requiredArtifactId && a.collected);
+      if (hasRare) {
+        specialGate.unlocked = true;
+        spawnGateParticles();
+        playGateUnlockSound();
+        statusTextEl.textContent = "Special Region Unlocked! Secret sanctuary is now open.";
+      } else {
+        statusTextEl.textContent = `Special Region Locked! Requires ${specialGate.requiredArtifactName}.`;
+      }
+      return;
+    }
+  }
+
   if (isNearGate() && !gate.unlocked) {
     const missingKeys = gate.requiredKeyIds
       .map((id, idx) => ({ id, name: gate.requiredKeyNames[idx] }))
@@ -946,6 +1007,9 @@ function update(dt) {
   if (gate.unlocked && gate.openProgress < 1) {
     gate.openProgress = Math.min(1, gate.openProgress + dt * 1.8);
   }
+  if (specialGate.active && specialGate.unlocked && specialGate.openProgress < 1) {
+    specialGate.openProgress = Math.min(1, specialGate.openProgress + dt * 1.8);
+  }
 
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
@@ -973,12 +1037,27 @@ function update(dt) {
   if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
   if (damageFlashTimer > 0) damageFlashTimer = Math.max(0, damageFlashTimer - dt);
 
-  // Update guardian enemies
+  // Update guardian enemies with player detection
+  const pCenterX = player.x + player.width / 2;
+  const pCenterY = player.y + player.height / 2;
   for (const e of enemies) {
-    e.x += e.vx * dt;
-    e.y += e.vy * dt;
-    if (e.x < e.minX || e.x > e.maxX) e.vx *= -1;
-    if (e.y < e.minY || e.y > e.maxY) e.vy *= -1;
+    const ex = e.x + e.width / 2;
+    const ey = e.y + e.height / 2;
+    const distToPlayer = Math.hypot(pCenterX - ex, pCenterY - ey);
+    e.alerted = !tradeOpen && !levelComplete && !levelFailed && distToPlayer <= 115;
+
+    if (e.alerted) {
+      const speed = 95;
+      const dx = (pCenterX - ex) / (distToPlayer || 1);
+      const dy = (pCenterY - ey) / (distToPlayer || 1);
+      e.x = Math.max(e.minX, Math.min(e.maxX, e.x + dx * speed * dt));
+      e.y = Math.max(e.minY, Math.min(e.maxY, e.y + dy * speed * dt));
+    } else {
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      if (e.x < e.minX || e.x > e.maxX) e.vx *= -1;
+      if (e.y < e.minY || e.y > e.maxY) e.vy *= -1;
+    }
 
     if (!tradeOpen && !levelComplete && !levelFailed && rectsOverlap(player, e)) {
       const kx = player.x < e.x ? -24 : 24;
@@ -1049,9 +1128,9 @@ function update(dt) {
 
   if (tradeOpen || levelComplete || levelFailed) {
     player.hp = player.maxHp;
-  player.invulnTimer = 0;
-  damageFlashTimer = 0;
-  enemies.length = 0;
+    player.invulnTimer = 0;
+    damageFlashTimer = 0;
+    enemies.length = 0;
     return;
   }
 
@@ -1304,6 +1383,13 @@ function drawEnemies() {
   for (const e of enemies) {
     const cx = e.x + e.width / 2;
     const cy = e.y + e.height / 2;
+
+    // Detection radius ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, 115, 0, Math.PI * 2);
+    ctx.strokeStyle = e.alerted ? "rgba(239, 68, 68, 0.45)" : "rgba(239, 68, 68, 0.14)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
 
     // Danger aura
     ctx.beginPath();
@@ -1595,6 +1681,13 @@ function gameLoop(now) {
   drawMovingPlatforms();
   drawShiftingAndMovingObstacles();
   drawObstacles();
+  if (specialGate.active && !specialGate.unlocked) {
+    ctx.fillStyle = "#581c87";
+    ctx.fillRect(specialGate.x, specialGate.y, specialGate.width, specialGate.height);
+    ctx.strokeStyle = "#e879f9";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(specialGate.x, specialGate.y, specialGate.width, specialGate.height);
+  }
   drawArtifacts(now / 1000);
   drawHazards(now / 1000);
   drawEnemies();
