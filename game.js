@@ -141,6 +141,9 @@ artifactCountEl.textContent = `Artifacts: 0 / ${artifacts.length}`;
 
 // Patrolling hazards (used in Level 2 to increase collection difficulty)
 const hazards = [];
+// Moving platforms and environmental obstacles
+const movingPlatforms = [];
+const envObstacles = [];
 
 // First locked gate at the top-center of the chamber
 const gate = {
@@ -287,6 +290,8 @@ function loadLevel(levelNum) {
   gate.openProgress = 0;
   particles.length = 0;
   hazards.length = 0;
+  movingPlatforms.length = 0;
+  envObstacles.length = 0;
 
   for (const k of accessKeys) {
     k.owned = false;
@@ -321,6 +326,21 @@ function loadLevel(levelNum) {
       { id: "idol", name: "Jade Idol", shape: "diamond", value: 25, x: 680, y: 440, radius: 13, color: "#57d19b", collected: false, traded: false },
       { id: "medallion", name: "Sun Medallion", shape: "star", value: 30, x: 400, y: 120, radius: 13, color: "#ff8c61", collected: false, traded: false }
     );
+
+    // Moving platform & environmental obstacle in Level 1
+    envObstacles.push({ x: 260, y: 340, width: 280, height: 36, type: "pit" });
+    movingPlatforms.push({
+      x: 280,
+      y: 342,
+      width: 64,
+      height: 32,
+      vx: 90,
+      vy: 0,
+      minX: 265,
+      maxX: 470,
+      minY: 342,
+      maxY: 342,
+    });
   } else {
     levelTitleEl.textContent = "Artifact Trade — Level 2 (Obsidian Vault)";
     objectiveBarEl.innerHTML =
@@ -353,6 +373,24 @@ function loadLevel(levelNum) {
       { x: 640, y: 390, vx: -140, vy: 0, minX: 90, maxX: 700, minY: 390, maxY: 390, radius: 13 },
       { x: 400, y: 180, vx: 0, vy: 110, minX: 400, maxX: 400, minY: 90, maxY: 205, radius: 12 }
     );
+
+    envObstacles.push(
+      { x: 280, y: 350, width: 240, height: 36, type: "lava" },
+      { x: 135, y: 295, width: 32, height: 32, type: "spikes" },
+      { x: 635, y: 295, width: 32, height: 32, type: "spikes" }
+    );
+    movingPlatforms.push({
+      x: 300,
+      y: 352,
+      width: 64,
+      height: 32,
+      vx: 115,
+      vy: 0,
+      minX: 284,
+      maxX: 452,
+      minY: 352,
+      maxY: 352,
+    });
   }
 
   tradePanelEl.classList.add("hidden");
@@ -554,6 +592,42 @@ function update(dt) {
     }
   }
 
+  // Update moving platforms and carry player if standing on one
+  for (const plat of movingPlatforms) {
+    const stepX = plat.vx * dt;
+    const stepY = plat.vy * dt;
+    plat.x += stepX;
+    plat.y += stepY;
+    if (plat.x < plat.minX || plat.x > plat.maxX) plat.vx *= -1;
+    if (plat.y < plat.minY || plat.y > plat.maxY) plat.vy *= -1;
+
+    if (!tradeOpen && !levelComplete && rectsOverlap(player, plat)) {
+      const carried = {
+        x: player.x + stepX,
+        y: player.y + stepY,
+        width: player.width,
+        height: player.height,
+      };
+      if (!collidesWithRoom(carried)) {
+        player.x = carried.x;
+        player.y = carried.y;
+      }
+    }
+  }
+
+  // Check environmental obstacles (pits/lava/spikes) unless safely on a moving platform
+  if (!tradeOpen && !levelComplete) {
+    const onPlatform = movingPlatforms.some((plat) => rectsOverlap(player, plat));
+    for (const env of envObstacles) {
+      if (rectsOverlap(player, env) && !onPlatform) {
+        player.x = 120;
+        player.y = 280;
+        statusTextEl.textContent = "Avoid environmental hazards! Returned to the entrance.";
+        break;
+      }
+    }
+  }
+
   // Update patrolling sentinels (Level 2)
   const px = player.x + player.width / 2;
   const py = player.y + player.height / 2;
@@ -725,6 +799,45 @@ function drawGate() {
     ctx.font = "11px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(label, gate.x + gate.width / 2, gate.height + 20);
+  }
+}
+
+function drawEnvironmentalObstacles() {
+  for (const env of envObstacles) {
+    if (env.type === "lava") {
+      ctx.fillStyle = "#b91c1c";
+      ctx.fillRect(env.x, env.y, env.width, env.height);
+      ctx.strokeStyle = "#f97316";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(env.x, env.y, env.width, env.height);
+    } else if (env.type === "spikes") {
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(env.x, env.y, env.width, env.height);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.moveTo(env.x + 6, env.y + env.height - 6);
+      ctx.lineTo(env.x + env.width / 2, env.y + 6);
+      ctx.lineTo(env.x + env.width - 6, env.y + env.height - 6);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // Pit
+      ctx.fillStyle = "#0f1117";
+      ctx.fillRect(env.x, env.y, env.width, env.height);
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(env.x, env.y, env.width, env.height);
+    }
+  }
+}
+
+function drawMovingPlatforms() {
+  for (const plat of movingPlatforms) {
+    ctx.fillStyle = "#855836";
+    ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+    ctx.strokeStyle = "#f3c669";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(plat.x, plat.y, plat.width, plat.height);
   }
 }
 
@@ -935,6 +1048,8 @@ function gameLoop(now) {
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawRoom();
+  drawEnvironmentalObstacles();
+  drawMovingPlatforms();
   drawObstacles();
   drawArtifacts(now / 1000);
   drawHazards(now / 1000);
