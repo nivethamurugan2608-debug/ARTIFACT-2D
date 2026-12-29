@@ -14,6 +14,11 @@ const inventoryListEl = document.getElementById("inventory-list");
 const keyShopListEl = document.getElementById("key-shop-list");
 const victoryPanelEl = document.getElementById("victory-panel");
 const victoryStatsEl = document.getElementById("victory-stats");
+const levelTitleEl = document.getElementById("level-title");
+const objectiveBarEl = document.getElementById("objective-bar");
+const victoryTitleEl = document.getElementById("victory-title");
+const victoryDescEl = document.getElementById("victory-desc");
+const nextLevelBtn = document.getElementById("next-level-btn");
 const restartBtn = document.getElementById("restart-btn");
 
 const TILE_SIZE = 40;
@@ -125,11 +130,15 @@ const accessKeys = [
   { id: "gold", name: "Gold Access Key", cost: 45, color: "#facc15", owned: false },
 ];
 
+let currentLevel = 1;
 let collectedCount = 0;
 let credits = 0;
 let tradeOpen = false;
 let levelComplete = false;
 artifactCountEl.textContent = `Artifacts: 0 / ${artifacts.length}`;
+
+// Patrolling hazards (used in Level 2 to increase collection difficulty)
+const hazards = [];
 
 // First locked gate at the top-center of the chamber
 const gate = {
@@ -244,7 +253,8 @@ window.addEventListener("keydown", (e) => {
 });
 
 closeTradeBtn.addEventListener("click", () => toggleTradePanel(false));
-restartBtn.addEventListener("click", resetGame);
+restartBtn.addEventListener("click", () => loadLevel(currentLevel));
+nextLevelBtn.addEventListener("click", () => loadLevel(2));
 
 window.addEventListener("keyup", (e) => {
   setKeyState(e.code, false);
@@ -259,20 +269,13 @@ function rectsOverlap(a, b) {
   );
 }
 
-function resetGame() {
+function loadLevel(levelNum) {
+  currentLevel = levelNum;
   player.x = 120;
   player.y = 280;
   player.facing = "down";
   player.walkTimer = 0;
   player.isMoving = false;
-
-  for (const art of artifacts) {
-    art.collected = false;
-    art.traded = false;
-  }
-  for (const k of accessKeys) {
-    k.owned = false;
-  }
 
   collectedCount = 0;
   credits = 0;
@@ -281,10 +284,77 @@ function resetGame() {
   gate.unlocked = false;
   gate.openProgress = 0;
   particles.length = 0;
+  hazards.length = 0;
+
+  for (const k of accessKeys) {
+    k.owned = false;
+  }
+
+  obstacles.length = 0;
+  artifacts.length = 0;
+
+  if (levelNum === 1) {
+    levelTitleEl.textContent = "Artifact Trade — Level 1";
+    objectiveBarEl.innerHTML =
+      "<strong>Objective:</strong> Collect artifacts, trade for the <strong>Bronze Access Key</strong> (20 cr), unlock the northern gate, and step through.";
+    gate.requiredKeyId = "bronze";
+    gate.requiredKeyName = "Bronze Access Key";
+
+    obstacles.push(
+      { x: 160, y: 120, width: 48, height: 48, type: "pillar" },
+      { x: 592, y: 120, width: 48, height: 48, type: "pillar" },
+      { x: 160, y: 392, width: 48, height: 48, type: "pillar" },
+      { x: 592, y: 392, width: 48, height: 48, type: "pillar" },
+      { x: 340, y: 240, width: 120, height: 64, type: "table" },
+      { x: 680, y: 80, width: 44, height: 44, type: "crate" },
+      { x: 76, y: 440, width: 44, height: 44, type: "crate" }
+    );
+
+    artifacts.push(
+      { id: "compass", name: "Ancient Compass", shape: "circle", value: 10, x: 240, y: 120, radius: 12, color: "#f3c669", collected: false, traded: false },
+      { id: "crystal", name: "Crystal Shard", shape: "hexagon", value: 15, x: 110, y: 100, radius: 12, color: "#6ec6ff", collected: false, traded: false },
+      { id: "tablet", name: "Obsidian Tablet", shape: "square", value: 20, x: 520, y: 450, radius: 11, color: "#c084fc", collected: false, traded: false },
+      { id: "idol", name: "Jade Idol", shape: "diamond", value: 25, x: 680, y: 440, radius: 13, color: "#57d19b", collected: false, traded: false },
+      { id: "medallion", name: "Sun Medallion", shape: "star", value: 30, x: 400, y: 120, radius: 13, color: "#ff8c61", collected: false, traded: false }
+    );
+  } else {
+    levelTitleEl.textContent = "Artifact Trade — Level 2 (Obsidian Vault)";
+    objectiveBarEl.innerHTML =
+      "<strong>Objective:</strong> Dodge the patrolling sentinels, trade artifacts for the <strong>Silver Access Key</strong> (35 cr), and unlock the northern gate!";
+    gate.requiredKeyId = "silver";
+    gate.requiredKeyName = "Silver Access Key";
+
+    obstacles.push(
+      { x: 220, y: 100, width: 40, height: 140, type: "pillar" },
+      { x: 540, y: 100, width: 40, height: 140, type: "pillar" },
+      { x: 220, y: 340, width: 40, height: 120, type: "pillar" },
+      { x: 540, y: 340, width: 40, height: 120, type: "pillar" },
+      { x: 340, y: 240, width: 120, height: 64, type: "table" },
+      { x: 80, y: 180, width: 44, height: 44, type: "crate" },
+      { x: 676, y: 180, width: 44, height: 44, type: "crate" }
+    );
+
+    artifacts.push(
+      { id: "scarab", name: "Emerald Scarab", shape: "hexagon", value: 15, x: 120, y: 100, radius: 12, color: "#34d399", collected: false, traded: false },
+      { id: "crown", name: "Ruby Crown", shape: "star", value: 25, x: 680, y: 100, radius: 13, color: "#f87171", collected: false, traded: false },
+      { id: "amulet", name: "Void Amulet", shape: "diamond", value: 35, x: 120, y: 460, radius: 13, color: "#a78bfa", collected: false, traded: false },
+      { id: "feather", name: "Phoenix Feather", shape: "circle", value: 40, x: 680, y: 460, radius: 12, color: "#fb923c", collected: false, traded: false },
+      { id: "relic", name: "Ancient Relic", shape: "square", value: 50, x: 400, y: 100, radius: 12, color: "#facc15", collected: false, traded: false }
+    );
+
+    hazards.push(
+      { x: 140, y: 150, vx: 130, vy: 0, minX: 90, maxX: 700, minY: 150, maxY: 150, radius: 13 },
+      { x: 640, y: 390, vx: -140, vy: 0, minX: 90, maxX: 700, minY: 390, maxY: 390, radius: 13 },
+      { x: 400, y: 180, vx: 0, vy: 110, minX: 400, maxX: 400, minY: 90, maxY: 205, radius: 12 }
+    );
+  }
 
   tradePanelEl.classList.add("hidden");
   victoryPanelEl.classList.add("hidden");
-  statusTextEl.textContent = "Explore the chamber and collect ancient artifacts.";
+  statusTextEl.textContent =
+    levelNum === 1
+      ? "Explore the chamber and collect ancient artifacts."
+      : "Welcome to the Obsidian Vault! Watch out for patrolling sentinels.";
   updateHUD();
 }
 
@@ -460,6 +530,22 @@ function update(dt) {
     }
   }
 
+  // Update patrolling sentinels (Level 2)
+  const px = player.x + player.width / 2;
+  const py = player.y + player.height / 2;
+  for (const h of hazards) {
+    h.x += h.vx * dt;
+    h.y += h.vy * dt;
+    if (h.x < h.minX || h.x > h.maxX) h.vx *= -1;
+    if (h.y < h.minY || h.y > h.maxY) h.vy *= -1;
+
+    if (!tradeOpen && !levelComplete && Math.hypot(px - h.x, py - h.y) < h.radius + 12) {
+      player.x = 120;
+      player.y = 280;
+      statusTextEl.textContent = "Hit by a sentinel! Returned to the chamber entrance.";
+    }
+  }
+
   if (tradeOpen || levelComplete) {
     player.isMoving = false;
     return;
@@ -522,6 +608,15 @@ function update(dt) {
       levelComplete = true;
       const ownedKeysCount = accessKeys.filter((k) => k.owned).length;
       victoryStatsEl.textContent = `Artifacts Collected: ${collectedCount}/${artifacts.length} | Credits: ${credits} | Keys: ${ownedKeysCount}`;
+      if (currentLevel === 1) {
+        victoryTitleEl.textContent = "Level 1 Complete!";
+        victoryDescEl.textContent = "You traded your artifacts, unlocked the northern gate, and escaped the chamber.";
+        nextLevelBtn.style.display = "inline-block";
+      } else {
+        victoryTitleEl.textContent = "Level 2 Complete!";
+        victoryDescEl.textContent = "You conquered the Obsidian Vault and mastered Artifact Trade!";
+        nextLevelBtn.style.display = "none";
+      }
       victoryPanelEl.classList.remove("hidden");
     }
   } else {
@@ -540,14 +635,18 @@ function drawRoom() {
 
       if (isBorder) {
         // Stone perimeter walls
-        ctx.fillStyle = "#2d323e";
+        ctx.fillStyle = currentLevel === 1 ? "#2d323e" : "#3a222b";
         ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-        ctx.strokeStyle = "#21252f";
+        ctx.strokeStyle = currentLevel === 1 ? "#21252f" : "#26141b";
         ctx.lineWidth = 2;
         ctx.strokeRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
       } else {
         // Checkerboard stone floor
-        ctx.fillStyle = (row + col) % 2 === 0 ? "#232732" : "#20242e";
+        if (currentLevel === 1) {
+          ctx.fillStyle = (row + col) % 2 === 0 ? "#232732" : "#20242e";
+        } else {
+          ctx.fillStyle = (row + col) % 2 === 0 ? "#261c24" : "#21171f";
+        }
         ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
       }
     }
@@ -602,6 +701,24 @@ function drawGate() {
     ctx.font = "11px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(label, gate.x + gate.width / 2, gate.height + 20);
+  }
+}
+
+function drawHazards(timeSec) {
+  for (const h of hazards) {
+    const pulse = 1 + Math.sin(timeSec * 6) * 0.15;
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, h.radius * pulse + 4, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(239, 68, 68, 0.22)";
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, h.radius, 0, Math.PI * 2);
+    ctx.fillStyle = "#ef4444";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#7f1d1d";
+    ctx.stroke();
   }
 }
 
@@ -795,6 +912,7 @@ function gameLoop(now) {
   drawRoom();
   drawObstacles();
   drawArtifacts(now / 1000);
+  drawHazards(now / 1000);
   drawPlayer();
   drawParticles();
 

@@ -9,29 +9,35 @@
 <body>
   <main class="game-shell">
     <header class="game-header">
-      <h1>Artifact Trade &mdash; Level 1</h1>
+      <h1 id="level-title">Artifact Trade &mdash; Level 1</h1>
       <div class="hud">
         <span id="artifact-count">Artifacts: 0 / 5</span>
         <span class="hud-sep">|</span>
         <span id="credit-count">Credits: 0</span>
         <span class="hud-sep">|</span>
         <span id="key-count">Keys: 0</span>
-        <section id="victory-panel" class="victory-panel hidden" aria-label="Level 1 Complete">
-        <h2>Level 1 Complete!</h2>
-        <p>You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
+        <section id="victory-panel" class="victory-panel hidden" aria-label="Level Complete">
+        <h2 id="victory-title">Level 1 Complete!</h2>
+        <p id="victory-desc">You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
         <p id="victory-stats" class="victory-stats"></p>
-        <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        <div class="victory-actions">
+          <button id="next-level-btn" type="button" class="trade-btn">Next Level (Level 2)</button>
+          <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        </div>
       </section>
     </div>
     </header>
 
-    <div class="objective-bar">
+    <div id="objective-bar" class="objective-bar">
       <strong>Objective:</strong> Collect artifacts, trade for the <strong>Bronze Access Key</strong> (20 cr), unlock the northern gate, and step through.
-      <section id="victory-panel" class="victory-panel hidden" aria-label="Level 1 Complete">
-        <h2>Level 1 Complete!</h2>
-        <p>You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
+      <section id="victory-panel" class="victory-panel hidden" aria-label="Level Complete">
+        <h2 id="victory-title">Level 1 Complete!</h2>
+        <p id="victory-desc">You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
         <p id="victory-stats" class="victory-stats"></p>
-        <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        <div class="victory-actions">
+          <button id="next-level-btn" type="button" class="trade-btn">Next Level (Level 2)</button>
+          <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        </div>
       </section>
     </div>
 
@@ -42,22 +48,28 @@
         <div class="trade-header">
           <h2>Trading Post</h2>
           <button id="close-trade-btn" type="button" aria-label="Close Trading Post">✕</button>
-          <section id="victory-panel" class="victory-panel hidden" aria-label="Level 1 Complete">
-        <h2>Level 1 Complete!</h2>
-        <p>You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
+          <section id="victory-panel" class="victory-panel hidden" aria-label="Level Complete">
+        <h2 id="victory-title">Level 1 Complete!</h2>
+        <p id="victory-desc">You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
         <p id="victory-stats" class="victory-stats"></p>
-        <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        <div class="victory-actions">
+          <button id="next-level-btn" type="button" class="trade-btn">Next Level (Level 2)</button>
+          <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        </div>
       </section>
     </div>
 
         <div class="trade-summary">
           <span>Available Credits: <strong id="panel-credits">0</strong></span>
           <span>Access Keys Owned: <strong id="panel-keys">None</strong></span>
-          <section id="victory-panel" class="victory-panel hidden" aria-label="Level 1 Complete">
-        <h2>Level 1 Complete!</h2>
-        <p>You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
+          <section id="victory-panel" class="victory-panel hidden" aria-label="Level Complete">
+        <h2 id="victory-title">Level 1 Complete!</h2>
+        <p id="victory-desc">You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
         <p id="victory-stats" class="victory-stats"></p>
-        <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        <div class="victory-actions">
+          <button id="next-level-btn" type="button" class="trade-btn">Next Level (Level 2)</button>
+          <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        </div>
       </section>
     </div>
 
@@ -65,37 +77,49 @@
           <div class="trade-col">
             <h3>Your Artifacts</h3>
             <ul id="inventory-list" class="trade-list"></ul>
-            <section id="victory-panel" class="victory-panel hidden" aria-label="Level 1 Complete">
-        <h2>Level 1 Complete!</h2>
-        <p>You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
+            <section id="victory-panel" class="victory-panel hidden" aria-label="Level Complete">
+        <h2 id="victory-title">Level 1 Complete!</h2>
+        <p id="victory-desc">You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
         <p id="victory-stats" class="victory-stats"></p>
-        <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        <div class="victory-actions">
+          <button id="next-level-btn" type="button" class="trade-btn">Next Level (Level 2)</button>
+          <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        </div>
       </section>
     </div>
 
           <div class="trade-col">
             <h3>Exchange for Access Keys</h3>
             <ul id="key-shop-list" class="trade-list"></ul>
-            <section id="victory-panel" class="victory-panel hidden" aria-label="Level 1 Complete">
-        <h2>Level 1 Complete!</h2>
-        <p>You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
+            <section id="victory-panel" class="victory-panel hidden" aria-label="Level Complete">
+        <h2 id="victory-title">Level 1 Complete!</h2>
+        <p id="victory-desc">You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
         <p id="victory-stats" class="victory-stats"></p>
-        <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        <div class="victory-actions">
+          <button id="next-level-btn" type="button" class="trade-btn">Next Level (Level 2)</button>
+          <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        </div>
       </section>
     </div>
-          <section id="victory-panel" class="victory-panel hidden" aria-label="Level 1 Complete">
-        <h2>Level 1 Complete!</h2>
-        <p>You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
+          <section id="victory-panel" class="victory-panel hidden" aria-label="Level Complete">
+        <h2 id="victory-title">Level 1 Complete!</h2>
+        <p id="victory-desc">You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
         <p id="victory-stats" class="victory-stats"></p>
-        <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        <div class="victory-actions">
+          <button id="next-level-btn" type="button" class="trade-btn">Next Level (Level 2)</button>
+          <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        </div>
       </section>
     </div>
       </section>
-      <section id="victory-panel" class="victory-panel hidden" aria-label="Level 1 Complete">
-        <h2>Level 1 Complete!</h2>
-        <p>You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
+      <section id="victory-panel" class="victory-panel hidden" aria-label="Level Complete">
+        <h2 id="victory-title">Level 1 Complete!</h2>
+        <p id="victory-desc">You traded your artifacts, unlocked the northern gate, and escaped the chamber.</p>
         <p id="victory-stats" class="victory-stats"></p>
-        <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        <div class="victory-actions">
+          <button id="next-level-btn" type="button" class="trade-btn">Next Level (Level 2)</button>
+          <button id="restart-btn" type="button" class="trade-btn">Play Again</button>
+        </div>
       </section>
     </div>
 
