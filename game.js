@@ -1860,6 +1860,18 @@ function gameLoop(now) {
     ctx.lineWidth = 2;
     ctx.strokeRect(specialGate.x, specialGate.y, specialGate.width, specialGate.height);
   }
+
+  if (treasureChamber.active) {
+    const slide = treasureChamber.openProgress * (treasureChamber.width / 2 - 4);
+    ctx.fillStyle = `rgba(250, 204, 21, ${0.25 * treasureChamber.openProgress})`;
+    ctx.fillRect(treasureChamber.x, treasureChamber.y, treasureChamber.width, treasureChamber.height);
+    ctx.fillStyle = "#b45309";
+    ctx.fillRect(treasureChamber.x, treasureChamber.y, treasureChamber.width / 2 - slide, treasureChamber.height);
+    ctx.fillRect(treasureChamber.x + treasureChamber.width / 2 + slide, treasureChamber.y, treasureChamber.width / 2 - slide, treasureChamber.height);
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(treasureChamber.x, treasureChamber.y, treasureChamber.width, treasureChamber.height);
+  }
   drawArtifacts(now / 1000);
   drawHazards(now / 1000);
   drawEnemies();
