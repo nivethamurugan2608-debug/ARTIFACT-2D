@@ -258,8 +258,8 @@ const gate = {
 const specialGate = {
   active: false,
   x: 0,
-  y: 0,
-  width: 40,
+  y:
+    width: 40,
   height: 48,
   requiredArtifactId: "heart",
   requiredArtifactName: "Dragon Heart (Rare)",
@@ -951,13 +951,20 @@ function tryInteract() {
     const gy = specialGate.y + specialGate.height / 2;
     if (Math.hypot(px - gx, py - gy) <= 64) {
       const hasRare = artifacts.some((a) => a.id === specialGate.requiredArtifactId && a.collected);
-      if (hasRare) {
+      const hasSpecialKey = specialCombos.some((c) => c.owned);
+      const canPayCredits = credits >= 30;
+
+      if (hasRare || hasSpecialKey || canPayCredits) {
+        if (!hasRare && !hasSpecialKey && canPayCredits) {
+          credits -= 30;
+          updateHUD();
+        }
         specialGate.unlocked = true;
         spawnGateParticles();
         playGateUnlockSound();
         statusTextEl.textContent = "Special Region Unlocked! Secret sanctuary is now open.";
       } else {
-        statusTextEl.textContent = `Special Region Locked! Requires ${specialGate.requiredArtifactName}.`;
+        statusTextEl.textContent = `Special Region Locked! Needs ${specialGate.requiredArtifactName}, a Master Key, or 30 Credits.`;
       }
       return;
     }
@@ -1193,8 +1200,9 @@ function update(dt) {
       const artifactScore = collectedCount * 100;
       const creditScore = credits * 10;
       const timeBonus = Math.ceil(timeRemaining) * 5;
-      const totalScore = artifactScore + creditScore + timeBonus;
-      victoryStatsEl.textContent = `Score: ${totalScore} (Artifacts: ${artifactScore} + Credits: ${creditScore} + Time Bonus: ${timeBonus}) | Keys: ${ownedKeysCount}`;
+      const efficiencyBonus = player.hp * 50 + (specialGate.unlocked ? 150 : 0);
+      const totalScore = artifactScore + creditScore + timeBonus + efficiencyBonus;
+      victoryStatsEl.textContent = `Score: ${totalScore} (Artifacts: ${artifactScore} + Credits: ${creditScore} + Time: ${timeBonus} + Efficiency: ${efficiencyBonus}) | Keys: ${ownedKeysCount}`;
       if (currentLevel === 1) {
         victoryTitleEl.textContent = "Level 1 Complete!";
         victoryDescEl.textContent = "You traded your artifacts, unlocked the northern gate, and escaped the chamber.";
