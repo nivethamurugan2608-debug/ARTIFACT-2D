@@ -298,39 +298,38 @@ function renderTradePanel() {
   const ownedNames = accessKeys.filter((k) => k.owned).map((k) => k.name);
   panelKeysEl.textContent = ownedNames.length > 0 ? ownedNames.join(", ") : "None";
 
-  const heldArtifacts = artifacts.filter((a) => a.collected && !a.traded);
   inventoryListEl.innerHTML = "";
 
-  if (heldArtifacts.length === 0) {
+  for (const art of artifacts) {
+    const qty = art.collected && !art.traded ? 1 : 0;
     const li = document.createElement("li");
-    li.className = "empty-msg";
-    li.textContent = "No artifacts in inventory. Explore the room to find some!";
-    inventoryListEl.appendChild(li);
-  } else {
-    for (const art of heldArtifacts) {
-      const li = document.createElement("li");
-      li.className = "trade-item";
+    li.className = "trade-item";
 
-      const info = document.createElement("div");
-      info.className = "trade-item-info";
-      info.innerHTML = `<span class="swatch" style="background:${art.color}"></span><span>${art.name} (${art.value} cr)</span>`;
+    const info = document.createElement("div");
+    info.className = "trade-item-info";
+    info.innerHTML = `<span class="swatch" style="background:${art.color}"></span><span><strong>${art.name}</strong> &middot; Qty: ${qty} &middot; Value: ${art.value} cr</span>`;
 
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "trade-btn";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "trade-btn";
+    if (qty > 0) {
       btn.textContent = `Trade +${art.value}`;
       btn.addEventListener("click", () => {
+        if (!art.collected || art.traded) return;
         art.traded = true;
         credits += art.value;
         statusTextEl.textContent = `Traded ${art.name} for ${art.value} credits.`;
         updateHUD();
         renderTradePanel();
       });
-
-      li.appendChild(info);
-      li.appendChild(btn);
-      inventoryListEl.appendChild(li);
+    } else {
+      btn.textContent = art.traded ? "Traded" : "Not Owned";
+      btn.disabled = true;
     }
+
+    li.appendChild(info);
+    li.appendChild(btn);
+    inventoryListEl.appendChild(li);
   }
 
   keyShopListEl.innerHTML = "";
