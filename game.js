@@ -48,6 +48,7 @@ const artifacts = [
   {
     id: "compass",
     name: "Ancient Compass",
+    shape: "circle",
     x: 240,
     y: 120,
     radius: 12,
@@ -57,24 +58,47 @@ const artifacts = [
   {
     id: "idol",
     name: "Jade Idol",
+    shape: "diamond",
     x: 680,
     y: 440,
-    radius: 12,
+    radius: 13,
     color: "#57d19b",
     collected: false,
   },
   {
     id: "medallion",
     name: "Sun Medallion",
+    shape: "star",
     x: 400,
     y: 120,
-    radius: 12,
+    radius: 13,
     color: "#ff8c61",
+    collected: false,
+  },
+  {
+    id: "crystal",
+    name: "Crystal Shard",
+    shape: "hexagon",
+    x: 110,
+    y: 100,
+    radius: 12,
+    color: "#6ec6ff",
+    collected: false,
+  },
+  {
+    id: "tablet",
+    name: "Obsidian Tablet",
+    shape: "square",
+    x: 520,
+    y: 450,
+    radius: 11,
+    color: "#c084fc",
     collected: false,
   },
 ];
 
 let collectedCount = 0;
+artifactCountEl.textContent = `Artifacts: 0 / ${artifacts.length}`;
 
 function setKeyState(code, isPressed) {
   switch (code) {
@@ -273,6 +297,48 @@ function drawObstacles() {
   }
 }
 
+function drawArtifactShape(artifact, drawY) {
+  const r = artifact.radius;
+  ctx.beginPath();
+
+  if (artifact.shape === "diamond") {
+    ctx.moveTo(artifact.x, drawY - r);
+    ctx.lineTo(artifact.x + r, drawY);
+    ctx.lineTo(artifact.x, drawY + r);
+    ctx.lineTo(artifact.x - r, drawY);
+    ctx.closePath();
+  } else if (artifact.shape === "square") {
+    ctx.rect(artifact.x - r, drawY - r, r * 2, r * 2);
+  } else if (artifact.shape === "hexagon") {
+    for (let i = 0; i < 6; i++) {
+      const angle = (Math.PI / 3) * i - Math.PI / 6;
+      const px = artifact.x + Math.cos(angle) * r;
+      const py = drawY + Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  } else if (artifact.shape === "star") {
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 === 0 ? r : r * 0.48;
+      const angle = (Math.PI / 5) * i - Math.PI / 2;
+      const px = artifact.x + Math.cos(angle) * rad;
+      const py = drawY + Math.sin(angle) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  } else {
+    ctx.arc(artifact.x, drawY, r, 0, Math.PI * 2);
+  }
+
+  ctx.fillStyle = artifact.color;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#14161c";
+  ctx.stroke();
+}
+
 function drawArtifacts(timeSec) {
   const px = player.x + player.width / 2;
   const py = player.y + player.height / 2;
@@ -290,13 +356,7 @@ function drawArtifacts(timeSec) {
     ctx.fill();
 
     // Artifact body
-    ctx.beginPath();
-    ctx.arc(artifact.x, drawY, artifact.radius, 0, Math.PI * 2);
-    ctx.fillStyle = artifact.color;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#14161c";
-    ctx.stroke();
+    drawArtifactShape(artifact, drawY);
 
     // Interaction prompt when player is nearby
     const dist = Math.hypot(px - artifact.x, py - artifact.y);
