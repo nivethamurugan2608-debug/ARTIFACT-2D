@@ -12,6 +12,9 @@ const panelCreditsEl = document.getElementById("panel-credits");
 const panelKeysEl = document.getElementById("panel-keys");
 const inventoryListEl = document.getElementById("inventory-list");
 const keyShopListEl = document.getElementById("key-shop-list");
+const victoryPanelEl = document.getElementById("victory-panel");
+const victoryStatsEl = document.getElementById("victory-stats");
+const restartBtn = document.getElementById("restart-btn");
 
 const TILE_SIZE = 40;
 const ROOM_COLS = canvas.width / TILE_SIZE; // 20
@@ -125,6 +128,7 @@ const accessKeys = [
 let collectedCount = 0;
 let credits = 0;
 let tradeOpen = false;
+let levelComplete = false;
 artifactCountEl.textContent = `Artifacts: 0 / ${artifacts.length}`;
 
 // First locked gate at the top-center of the chamber
@@ -240,6 +244,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 closeTradeBtn.addEventListener("click", () => toggleTradePanel(false));
+restartBtn.addEventListener("click", resetGame);
 
 window.addEventListener("keyup", (e) => {
   setKeyState(e.code, false);
@@ -252,6 +257,35 @@ function rectsOverlap(a, b) {
     a.y < b.y + b.height &&
     a.y + a.height > b.y
   );
+}
+
+function resetGame() {
+  player.x = 120;
+  player.y = 280;
+  player.facing = "down";
+  player.walkTimer = 0;
+  player.isMoving = false;
+
+  for (const art of artifacts) {
+    art.collected = false;
+    art.traded = false;
+  }
+  for (const k of accessKeys) {
+    k.owned = false;
+  }
+
+  collectedCount = 0;
+  credits = 0;
+  tradeOpen = false;
+  levelComplete = false;
+  gate.unlocked = false;
+  gate.openProgress = 0;
+  particles.length = 0;
+
+  tradePanelEl.classList.add("hidden");
+  victoryPanelEl.classList.add("hidden");
+  statusTextEl.textContent = "Explore the chamber and collect ancient artifacts.";
+  updateHUD();
 }
 
 function collidesWithRoom(rect) {
@@ -426,7 +460,7 @@ function update(dt) {
     }
   }
 
-  if (tradeOpen) {
+  if (tradeOpen || levelComplete) {
     player.isMoving = false;
     return;
   }
@@ -476,6 +510,20 @@ function update(dt) {
     }
 
     player.walkTimer += dt * 10;
+
+    // Check if player stepped into the unlocked northern gate
+    if (
+      gate.unlocked &&
+      gate.openProgress >= 0.8 &&
+      player.y <= TILE_SIZE + 4 &&
+      player.x + player.width / 2 >= gate.x &&
+      player.x + player.width / 2 <= gate.x + gate.width
+    ) {
+      levelComplete = true;
+      const ownedKeysCount = accessKeys.filter((k) => k.owned).length;
+      victoryStatsEl.textContent = `Artifacts Collected: ${collectedCount}/${artifacts.length} | Credits: ${credits} | Keys: ${ownedKeysCount}`;
+      victoryPanelEl.classList.remove("hidden");
+    }
   } else {
     player.walkTimer = 0;
   }
