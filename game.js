@@ -154,8 +154,8 @@ const gate = {
   y: 0,
   width: 80,
   height: 40,
-  requiredKeyId: "bronze",
-  requiredKeyName: "Bronze Access Key",
+  requiredKeyIds: ["bronze"],
+  requiredKeyNames: ["Bronze Access Key"],
   unlocked: false,
   openProgress: 0, // 0 = closed, 1 = fully open
 };
@@ -348,8 +348,8 @@ function loadLevel(levelNum) {
     levelTitleEl.textContent = "Artifact Trade — Level 1";
     objectiveBarEl.innerHTML =
       "<strong>Objective:</strong> Collect artifacts, trade for the <strong>Bronze Access Key</strong> (20 cr), unlock the northern gate, and step through.";
-    gate.requiredKeyId = "bronze";
-    gate.requiredKeyName = "Bronze Access Key";
+    gate.requiredKeyIds = ["bronze"];
+    gate.requiredKeyNames = ["Bronze Access Key"];
 
     obstacles.push(
       { x: 160, y: 120, width: 48, height: 48, type: "pillar" },
@@ -388,9 +388,9 @@ function loadLevel(levelNum) {
   } else {
     levelTitleEl.textContent = "Artifact Trade — Level 2 (Obsidian Vault)";
     objectiveBarEl.innerHTML =
-      "<strong>Objective:</strong> Dodge sentinels, trade rare artifacts for the <strong>Gold Access Key</strong> (45 cr), and unlock the northern gate!";
-    gate.requiredKeyId = "gold";
-    gate.requiredKeyName = "Gold Access Key";
+      "<strong>Objective:</strong> Dodge sentinels, trade artifacts for both the <strong>Silver Key</strong> (35 cr) &amp; <strong>Gold Key</strong> (45 cr), and unlock the gate!";
+    gate.requiredKeyIds = ["silver", "gold"];
+    gate.requiredKeyNames = ["Silver Access Key", "Gold Access Key"];
 
     obstacles.push(
       { x: 220, y: 100, width: 40, height: 140, type: "pillar" },
@@ -613,14 +613,18 @@ function tryInteract() {
   }
 
   if (isNearGate() && !gate.unlocked) {
-    const hasKey = accessKeys.some((k) => k.id === gate.requiredKeyId && k.owned);
-    if (hasKey) {
+    const missingKeys = gate.requiredKeyIds
+      .map((id, idx) => ({ id, name: gate.requiredKeyNames[idx] }))
+      .filter((req) => !accessKeys.some((k) => k.id === req.id && k.owned));
+
+    if (missingKeys.length === 0) {
       gate.unlocked = true;
       spawnGateParticles();
       playGateUnlockSound();
       statusTextEl.textContent = "Gate unlocked! The northern passage is now open.";
     } else {
-      statusTextEl.textContent = `Gate is locked! Trade artifacts for the ${gate.requiredKeyName}.`;
+      const needed = missingKeys.map((m) => m.name).join(" & ");
+      statusTextEl.textContent = `Gate is locked! Trade artifacts for: ${needed}.`;
     }
     return;
   }
@@ -776,7 +780,11 @@ function update(dt) {
     ) {
       levelComplete = true;
       const ownedKeysCount = accessKeys.filter((k) => k.owned).length;
-      victoryStatsEl.textContent = `Artifacts Collected: ${collectedCount}/${artifacts.length} | Credits: ${credits} | Keys: ${ownedKeysCount}`;
+      const artifactScore = collectedCount * 100;
+      const creditScore = credits * 10;
+      const timeBonus = Math.ceil(timeRemaining) * 5;
+      const totalScore = artifactScore + creditScore + timeBonus;
+      victoryStatsEl.textContent = `Score: ${totalScore} (Artifacts: ${artifactScore} + Credits: ${creditScore} + Time Bonus: ${timeBonus}) | Keys: ${ownedKeysCount}`;
       if (currentLevel === 1) {
         victoryTitleEl.textContent = "Level 1 Complete!";
         victoryDescEl.textContent = "You traded your artifacts, unlocked the northern gate, and escaped the chamber.";
@@ -862,11 +870,15 @@ function drawGate() {
 
   // Prompt when player is near locked gate
   if (!gate.unlocked && isNearGate() && !tradeOpen) {
-    const hasKey = accessKeys.some((k) => k.id === gate.requiredKeyId && k.owned);
-    const label = hasKey ? "Press E to Unlock Gate" : "Locked (Needs Bronze Key)";
+    const hasAllKeys = gate.requiredKeyIds.every((id) =>
+      accessKeys.some((k) => k.id === id && k.owned)
+    );
+    const label = hasAllKeys
+      ? "Press E to Unlock Gate"
+      : `Locked (Needs ${gate.requiredKeyNames.join(" + ")})`;
     ctx.fillStyle = "rgba(17, 19, 26, 0.9)";
-    ctx.fillRect(gate.x - 45, gate.height + 6, 170, 20);
-    ctx.fillStyle = hasKey ? "#6ec6ff" : "#f3c669";
+    ctx.fillRect(gate.x - 75, gate.height + 6, 230, 20);
+    ctx.fillStyle = hasAllKeys ? "#6ec6ff" : "#f3c669";
     ctx.font = "11px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(label, gate.x + gate.width / 2, gate.height + 20);
