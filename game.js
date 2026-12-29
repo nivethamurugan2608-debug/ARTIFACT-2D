@@ -169,6 +169,7 @@ const specialCombos = [
 
 let currentLevel = 1;
 let collectedCount = 0;
+let tradesCompleted = 0;
 let credits = 0;
 let tradeOpen = false;
 let levelComplete = false;
@@ -435,6 +436,7 @@ function loadLevel(levelNum) {
   enemies.length = 0;
 
   collectedCount = 0;
+  tradesCompleted = 0;
   credits = 0;
   tradeOpen = false;
   levelComplete = false;
@@ -631,7 +633,7 @@ function loadLevel(levelNum) {
       minY: 145,
       maxY: 145,
     });
-  } else {
+  } else if (levelNum === 3) {
     worldWidth = 1400;
     worldHeight = 1000;
     gate.x = 660;
@@ -713,6 +715,40 @@ function loadLevel(levelNum) {
     enemies.push(
       { x: 700, y: 780, width: 28, height: 28, vx: 120, vy: 0, minX: 580, maxX: 820, minY: 780, maxY: 780 },
       { x: 1240, y: 840, width: 28, height: 28, vx: 0, vy: 95, minX: 1240, maxX: 1240, minY: 780, maxY: 910 }
+    );
+  } else {
+    worldWidth = 1400;
+    worldHeight = 1000;
+    gate.x = 660;
+    gate.y = 0;
+    timeRemaining = 200;
+    levelTitleEl.textContent = "Artifact Trade — Level 4 (Astral Sanctum)";
+    objectiveBarEl.innerHTML =
+      "<strong>Objective:</strong> Master the Astral Sanctum! Collect rare relics, complete trades for all <strong>3 Access Keys</strong>, and escape.";
+    gate.requiredKeyIds = ["bronze", "silver", "gold"];
+    gate.requiredKeyNames = ["Bronze Key", "Silver Key", "Gold Key"];
+
+    obstacles.push(
+      { x: 460, y: 260, width: 48, height: 220, type: "pillar" },
+      { x: 880, y: 260, width: 48, height: 220, type: "pillar" },
+      { x: 640, y: 460, width: 120, height: 64, type: "table", stationName: "Astral Exchange" },
+      { x: 240, y: 740, width: 64, height: 56, type: "table", stationName: "Southwest Shrine" }
+    );
+
+    artifacts.push(
+      { id: "prism", name: "Starlight Prism", shape: "hexagon", value: 25, x: 300, y: 180, radius: 12, color: "#6ec6ff", collected: false, traded: false },
+      { id: "orb", name: "Celestial Orb", shape: "circle", value: 45, rare: true, x: 1140, y: 180, radius: 13, color: "#38bdf8", collected: false, traded: false },
+      { id: "heart", name: "Dragon Heart", shape: "star", value: 60, rare: true, hidden: true, x: 1200, y: 860, radius: 13, color: "#f43f5e", collected: false, traded: false },
+      { id: "ages", name: "Crown of Ages", shape: "square", value: 55, rare: true, x: 700, y: 840, radius: 12, color: "#facc15", collected: false, traded: false }
+    );
+
+    hazards.push(
+      { x: 520, y: 200, vx: 160, vy: 0, minX: 340, maxX: 1040, minY: 200, maxY: 200, radius: 13 },
+      { x: 920, y: 680, vx: -160, vy: 0, minX: 340, maxX: 1040, minY: 680, maxY: 680, radius: 13 }
+    );
+
+    enemies.push(
+      { x: 700, y: 780, width: 28, height: 28, vx: 135, vy: 0, minX: 560, maxX: 840, minY: 780, maxY: 780 }
     );
   }
 
@@ -806,6 +842,7 @@ function renderTradePanel() {
       btn.addEventListener("click", () => {
         if (!art.collected || art.traded) return;
         art.traded = true;
+        tradesCompleted += 1;
         credits += art.value;
         const msg = `Trade Confirmed: Exchanged ${art.name} for +${art.value} credits!`;
         statusTextEl.textContent = msg;
@@ -845,6 +882,7 @@ function renderTradePanel() {
       btn.addEventListener("click", () => {
         if (credits >= keyItem.cost && !keyItem.owned) {
           credits -= keyItem.cost;
+          tradesCompleted += 1;
           keyItem.owned = true;
           const msg = `Exchange Confirmed: Acquired ${keyItem.name}!`;
           statusTextEl.textContent = msg;
@@ -893,6 +931,7 @@ function renderTradePanel() {
       btn.addEventListener("click", () => {
         if (missing.length > 0 || combo.owned) return;
         for (const a of reqArts) a.traded = true;
+        tradesCompleted += 1;
         combo.owned = true;
         const msg = `Combination Confirmed: Forged ${combo.name}!`;
         statusTextEl.textContent = msg;
@@ -1202,7 +1241,8 @@ function update(dt) {
       const timeBonus = Math.ceil(timeRemaining) * 5;
       const efficiencyBonus = player.hp * 50 + (specialGate.unlocked ? 150 : 0);
       const totalScore = artifactScore + creditScore + timeBonus + efficiencyBonus;
-      victoryStatsEl.textContent = `Score: ${totalScore} (Artifacts: ${artifactScore} + Credits: ${creditScore} + Time: ${timeBonus} + Efficiency: ${efficiencyBonus}) | Keys: ${ownedKeysCount}`;
+      const secsLeft = Math.ceil(timeRemaining);
+      victoryStatsEl.textContent = `Time Left: ${secsLeft}s | Trades: ${tradesCompleted} | Artifacts: ${collectedCount}/${artifacts.length} | Score: ${totalScore}`;
       if (currentLevel === 1) {
         victoryTitleEl.textContent = "Level 1 Complete!";
         victoryDescEl.textContent = "You traded your artifacts, unlocked the northern gate, and escaped the chamber.";
@@ -1213,9 +1253,14 @@ function update(dt) {
         victoryDescEl.textContent = "You conquered the Obsidian Vault! Ready for the Ancient Citadel?";
         nextLevelBtn.textContent = "Next Level (Level 3)";
         nextLevelBtn.style.display = "inline-block";
-      } else {
+      } else if (currentLevel === 3) {
         victoryTitleEl.textContent = "Level 3 Complete!";
-        victoryDescEl.textContent = "You uncovered the hidden artifacts and mastered Artifact Trade!";
+        victoryDescEl.textContent = "You uncovered the hidden artifacts and unlocked Level 4!";
+        nextLevelBtn.textContent = "Next Level (Level 4)";
+        nextLevelBtn.style.display = "inline-block";
+      } else {
+        victoryTitleEl.textContent = "Level 4 Complete!";
+        victoryDescEl.textContent = "You conquered the Astral Sanctum and mastered Artifact Trade!";
         nextLevelBtn.style.display = "none";
       }
       victoryPanelEl.classList.remove("hidden");
