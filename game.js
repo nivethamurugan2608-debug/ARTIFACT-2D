@@ -183,9 +183,19 @@ let tradeOpen = false;
 let levelComplete = false;
 let levelFailed = false;
 let timeRemaining = 90;
+let lastWarningSec = -1;
 artifactCountEl.textContent = `Artifacts: 0 / ${artifacts.length}`;
 
-// Enemy characters guarding valuable artifacts
+// Final locked treasure chamber (Level 4)
+const treasureChamber = {
+  active: false,
+  x: 620,
+  y: 120,
+  width: 160,
+  height: 44,
+  unlocked: false,
+  openProgress: 0,
+};
 const enemies = [];
 
 function playDamageSound() {
@@ -450,11 +460,15 @@ function loadLevel(levelNum) {
   levelComplete = false;
   levelFailed = false;
   timeRemaining = levelNum === 1 ? 90 : 120;
+  lastWarningSec = -1;
   gate.unlocked = false;
   gate.openProgress = 0;
   specialGate.active = false;
   specialGate.unlocked = false;
   specialGate.openProgress = 0;
+  treasureChamber.active = false;
+  treasureChamber.unlocked = false;
+  treasureChamber.openProgress = 0;
   particles.length = 0;
   hazards.length = 0;
   movingPlatforms.length = 0;
@@ -732,9 +746,19 @@ function loadLevel(levelNum) {
     timeRemaining = 200;
     levelTitleEl.textContent = "Artifact Trade — Level 4 (Astral Sanctum)";
     objectiveBarEl.innerHTML =
-      "<strong>Objective:</strong> Master the Astral Sanctum! Collect rare relics, complete trades for all <strong>3 Access Keys</strong>, and escape.";
+      "<strong>Final Countdown:</strong> Unlock both the <strong>Inner Seal</strong> (30 cr / Rare) &amp; <strong>Northern Gate</strong> (All 3 Keys) before time expires!";
     gate.requiredKeyIds = ["bronze", "silver", "gold"];
     gate.requiredKeyNames = ["Bronze Key", "Silver Key", "Gold Key"];
+
+    specialGate.active = true;
+    specialGate.x = 640;
+    specialGate.y = 320;
+    specialGate.width = 120;
+    specialGate.height = 28;
+    specialGate.requiredArtifactId = "scepter";
+    specialGate.requiredArtifactName = "Astral Scepter";
+
+    treasureChamber.active = true;
 
     obstacles.push(
       { x: 460, y: 260, width: 48, height: 220, type: "pillar" },
@@ -817,6 +841,7 @@ function collidesWithRoom(rect) {
   if (movingObstacles.some((m) => rectsOverlap(rect, m))) return true;
   if (shiftingBarriers.some((b) => b.closedProgress > 0.5 && rectsOverlap(rect, b))) return true;
   if (specialGate.active && !specialGate.unlocked && rectsOverlap(rect, specialGate)) return true;
+  if (treasureChamber.active && !treasureChamber.unlocked && rectsOverlap(rect, treasureChamber)) return true;
   return false;
 }
 
@@ -1028,6 +1053,26 @@ function tryInteract() {
     }
   }
 
+  if (treasureChamber.active && !treasureChamber.unlocked) {
+    const tx = treasureChamber.x + treasureChamber.width / 2;
+    const ty = treasureChamber.y + treasureChamber.height / 2;
+    if (Math.hypot(px - tx, py - ty) <= 75) {
+      const hasGrandKey = specialCombos.some((c) => c.id === "sanctum-grand-key" && c.owned);
+      const hasAllThreeRare = ["scepter", "eternity", "chalice"].every((id) =>
+        artifacts.some((a) => a.id === id && a.collected)
+      );
+      if (hasGrandKey || hasAllThreeRare) {
+        treasureChamber.unlocked = true;
+        spawnGateParticles();
+        playGateUnlockSound();
+        statusTextEl.textContent = "THE TREASURE CHAMBER OPENS! Claim your victory!";
+      } else {
+        statusTextEl.textContent = "Treasure Chamber Locked! Combine Astral Scepter + Eternity Crown + Cosmic Chalice.";
+      }
+      return;
+    }
+  }
+
   if (specialGate.active && !specialGate.unlocked) {
     const gx = specialGate.x + specialGate.width / 2;
     const gy = specialGate.y + specialGate.height / 2;
@@ -1080,6 +1125,12 @@ function update(dt) {
     timeRemaining = Math.max(0, timeRemaining - dt);
     updateHUD();
 
+    const secs = Math.ceil(timeRemaining);
+    if (secs <= 20 && secs > 0 && secs !== lastWarningSec) {
+      lastWarningSec = secs;
+      statusTextEl.textContent = `HURRY! Only ${secs}s remaining!`;
+    }
+
     if (timeRemaining <= 0) {
       levelFailed = true;
       tradeOpen = false;
@@ -1098,6 +1149,9 @@ function update(dt) {
   }
   if (specialGate.active && specialGate.unlocked && specialGate.openProgress < 1) {
     specialGate.openProgress = Math.min(1, specialGate.openProgress + dt * 1.8);
+  }
+  if (treasureChamber.active && treasureChamber.unlocked && treasureChamber.openProgress < 1) {
+    treasureChamber.openProgress = Math.min(1, treasureChamber.openProgress + dt * 0.7);
   }
 
   for (let i = particles.length - 1; i >= 0; i--) {
@@ -1779,6 +1833,26 @@ function gameLoop(now) {
   drawMovingPlatforms();
   drawShiftingAndMovingObstacles();
   drawObstacles();
+  if (treasureChamber.active && !treasureChamber.unlocked) {
+    const tx = treasureChamber.x + treasureChamber.width / 2;
+    const ty = treasureChamber.y + treasureChamber.height / 2;
+    if (Math.hypot(px - tx, py - ty) <= 75) {
+      const hasGrandKey = specialCombos.some((c) => c.id === "sanctum-grand-key" && c.owned);
+      const hasAllThreeRare = ["scepter", "eternity", "chalice"].every((id) =>
+        artifacts.some((a) => a.id === id && a.collected)
+      );
+      if (hasGrandKey || hasAllThreeRare) {
+        treasureChamber.unlocked = true;
+        spawnGateParticles();
+        playGateUnlockSound();
+        statusTextEl.textContent = "THE TREASURE CHAMBER OPENS! Claim your victory!";
+      } else {
+        statusTextEl.textContent = "Treasure Chamber Locked! Combine Astral Scepter + Eternity Crown + Cosmic Chalice.";
+      }
+      return;
+    }
+  }
+
   if (specialGate.active && !specialGate.unlocked) {
     ctx.fillStyle = "#581c87";
     ctx.fillRect(specialGate.x, specialGate.y, specialGate.width, specialGate.height);
@@ -1797,6 +1871,14 @@ function gameLoop(now) {
   if (damageFlashTimer > 0) {
     ctx.fillStyle = `rgba(239, 68, 68, ${damageFlashTimer * 1.4})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // Timer warning visual feedback when <= 20s remain
+  if (!levelComplete && !levelFailed && timeRemaining <= 20 && timeRemaining > 0) {
+    const pulse = 0.25 + 0.25 * Math.sin((now / 1000) * 8);
+    ctx.strokeStyle = `rgba(239, 68, 68, ${pulse})`;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, canvas.width - 10, canvas.height - 10);
   }
 
   // Subtle environmental state tint overlay
