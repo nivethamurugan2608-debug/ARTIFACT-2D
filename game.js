@@ -736,10 +736,10 @@ function loadLevel(levelNum) {
     );
 
     artifacts.push(
-      { id: "prism", name: "Starlight Prism", shape: "hexagon", value: 25, x: 300, y: 180, radius: 12, color: "#6ec6ff", collected: false, traded: false },
-      { id: "orb", name: "Celestial Orb", shape: "circle", value: 45, rare: true, x: 1140, y: 180, radius: 13, color: "#38bdf8", collected: false, traded: false },
-      { id: "heart", name: "Dragon Heart", shape: "star", value: 60, rare: true, hidden: true, x: 1200, y: 860, radius: 13, color: "#f43f5e", collected: false, traded: false },
-      { id: "ages", name: "Crown of Ages", shape: "square", value: 55, rare: true, x: 700, y: 840, radius: 12, color: "#facc15", collected: false, traded: false }
+      { id: "prism", name: "Starlight Prism", shape: "hexagon", value: 30, x: 300, y: 180, radius: 12, color: "#6ec6ff", collected: false, traded: false },
+      { id: "scepter", name: "Astral Scepter", shape: "diamond", value: 75, rare: true, x: 1140, y: 180, radius: 13, color: "#c084fc", collected: false, traded: false },
+      { id: "eternity", name: "Eternity Crown", shape: "square", value: 90, rare: true, hidden: true, x: 700, y: 840, radius: 13, color: "#facc15", collected: false, traded: false },
+      { id: "chalice", name: "Cosmic Chalice", shape: "star", value: 100, rare: true, hidden: true, x: 1200, y: 860, radius: 14, color: "#f43f5e", collected: false, traded: false }
     );
 
     hazards.push(
@@ -747,8 +747,38 @@ function loadLevel(levelNum) {
       { x: 920, y: 680, vx: -160, vy: 0, minX: 340, maxX: 1040, minY: 680, maxY: 680, radius: 13 }
     );
 
+    envObstacles.push(
+      { x: 580, y: 580, width: 240, height: 36, type: "lava" },
+      { x: 1160, y: 420, width: 32, height: 32, type: "spikes" },
+      { x: 220, y: 420, width: 32, height: 32, type: "spikes" }
+    );
+
+    movingPlatforms.push({
+      x: 600,
+      y: 582,
+      width: 64,
+      height: 32,
+      vx: 125,
+      vy: 0,
+      minX: 584,
+      maxX: 752,
+      minY: 582,
+      maxY: 582,
+    });
+
+    shiftingBarriers.push(
+      { x: 508, y: 360, width: 132, height: 24, cycle: 6.0, openDuration: 2.8, timer: 0, closedProgress: 0 },
+      { x: 760, y: 360, width: 120, height: 24, cycle: 6.0, openDuration: 2.8, timer: 3.0, closedProgress: 0 }
+    );
+
+    movingObstacles.push(
+      { x: 380, y: 400, width: 40, height: 40, vx: 0, vy: 110, minX: 380, maxX: 380, minY: 320, maxY: 540 },
+      { x: 980, y: 480, width: 40, height: 40, vx: 0, vy: -110, minX: 980, maxX: 980, minY: 320, maxY: 540 }
+    );
+
     enemies.push(
-      { x: 700, y: 780, width: 28, height: 28, vx: 135, vy: 0, minX: 560, maxX: 840, minY: 780, maxY: 780 }
+      { x: 700, y: 780, width: 28, height: 28, vx: 135, vy: 0, minX: 560, maxX: 840, minY: 780, maxY: 780 },
+      { x: 1180, y: 780, width: 28, height: 28, vx: 0, vy: 110, minX: 1180, maxX: 1180, minY: 720, maxY: 880 }
     );
   }
 
@@ -1289,9 +1319,9 @@ function drawRoom() {
 
       if (isBorder) {
         // Stone perimeter walls
-        ctx.fillStyle = currentLevel === 1 ? "#2d323e" : currentLevel === 2 ? "#3a222b" : "#1e2e2a";
+        ctx.fillStyle = currentLevel === 1 ? "#2d323e" : currentLevel === 2 ? "#3a222b" : currentLevel === 3 ? "#1e2e2a" : "#29244a";
         ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-        ctx.strokeStyle = currentLevel === 1 ? "#21252f" : currentLevel === 2 ? "#26141b" : "#131f1c";
+        ctx.strokeStyle = currentLevel === 1 ? "#21252f" : currentLevel === 2 ? "#26141b" : currentLevel === 3 ? "#131f1c" : "#1a1633";
         ctx.lineWidth = 2;
         ctx.strokeRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
       } else {
@@ -1300,8 +1330,10 @@ function drawRoom() {
           ctx.fillStyle = (row + col) % 2 === 0 ? "#232732" : "#20242e";
         } else if (currentLevel === 2) {
           ctx.fillStyle = (row + col) % 2 === 0 ? "#261c24" : "#21171f";
-        } else {
+        } else if (currentLevel === 3) {
           ctx.fillStyle = (row + col) % 2 === 0 ? "#182422" : "#15201e";
+        } else {
+          ctx.fillStyle = (row + col) % 2 === 0 ? "#191730" : "#141226";
         }
         ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
       }
