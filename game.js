@@ -134,6 +134,33 @@ const accessKeys = [
   { id: "gold", name: "Gold Access Key", cost: 45, color: "#facc15", owned: false },
 ];
 
+const specialCombos = [
+  {
+    id: "sun-jade-key",
+    name: "Sun-Jade Master Key",
+    color: "#38bdf8",
+    requires: ["idol", "medallion"],
+    hint: "Explore the chamber corners for Jade Idol & Sun Medallion.",
+    owned: false,
+  },
+  {
+    id: "phoenix-relic-key",
+    name: "Vault Master Key",
+    color: "#f43f5e",
+    requires: ["feather", "relic"],
+    hint: "Combine Phoenix Feather & Ancient Relic from the Obsidian Vault.",
+    owned: false,
+  },
+  {
+    id: "citadel-relic-key",
+    name: "Citadel Astral Key",
+    color: "#a855f7",
+    requires: ["orb", "heart"],
+    hint: "Find hidden Celestial Orb (NE) & Dragon Heart (SE) in Level 3.",
+    owned: false,
+  },
+];
+
 let currentLevel = 1;
 let collectedCount = 0;
 let credits = 0;
@@ -340,6 +367,9 @@ function loadLevel(levelNum) {
 
   for (const k of accessKeys) {
     k.owned = false;
+  }
+  for (const c of specialCombos) {
+    c.owned = false;
   }
 
   obstacles.length = 0;
@@ -637,6 +667,53 @@ function renderTradePanel() {
           updateHUD();
           renderTradePanel();
         }
+      });
+    }
+
+    li.appendChild(info);
+    li.appendChild(btn);
+    keyShopListEl.appendChild(li);
+  }
+
+  // Advanced Artifact Exchange Combinations for Special Keys
+  for (const combo of specialCombos) {
+    const reqArts = combo.requires
+      .map((id) => artifacts.find((a) => a.id === id))
+      .filter(Boolean);
+    if (reqArts.length !== combo.requires.length) continue;
+
+    const missing = reqArts.filter((a) => !a.collected || a.traded);
+    const li = document.createElement("li");
+    li.className = "trade-item";
+
+    const info = document.createElement("div");
+    info.className = "trade-item-info";
+    const reqNames = reqArts.map((a) => a.name).join(" + ");
+    const hintHtml =
+      !combo.owned && missing.length > 0
+        ? `<br><small style="color:#f3c669">Hint: Missing ${missing.map((m) => m.name).join(", ")}. ${combo.hint}</small>`
+        : "";
+    info.innerHTML = `<span class="swatch" style="background:${combo.color}"></span><span><strong>${combo.name}</strong> (${reqNames})${hintHtml}</span>`;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "trade-btn";
+    if (combo.owned) {
+      btn.textContent = "Owned";
+      btn.disabled = true;
+    } else {
+      btn.textContent = "Combine";
+      btn.disabled = missing.length > 0;
+      btn.addEventListener("click", () => {
+        if (missing.length > 0 || combo.owned) return;
+        for (const a of reqArts) a.traded = true;
+        combo.owned = true;
+        const msg = `Combination Confirmed: Forged ${combo.name}!`;
+        statusTextEl.textContent = msg;
+        tradeConfirmationEl.textContent = `✓ ${msg}`;
+        tradeConfirmationEl.classList.remove("hidden");
+        updateHUD();
+        renderTradePanel();
       });
     }
 
